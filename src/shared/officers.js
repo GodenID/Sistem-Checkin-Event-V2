@@ -1,4 +1,4 @@
-import { apiRequest, getServerState, isServerMode, refreshServerState } from './serverSync'
+import { apiRequest, getServerState, isServerMode, refreshServerState } from './serverSync.js'
 
 export const OFFICERS_KEY = 'evt_checkin_officers_v3'
 export const SCAN_SESSION_KEY = 'evt_checkin_scan_session_v3'

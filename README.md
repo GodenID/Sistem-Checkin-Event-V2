@@ -46,14 +46,13 @@ Tabel dibuat otomatis saat server pertama kali jalan: `participants`, `attendanc
 
 ## Deploy ke Coolify
 
-Project **gateon** dan database PostgreSQL-nya sudah dibuat di server Coolify Anda. Karena belum ada akses Git repository, deploy aplikasi memakai Dockerfile self-contained yang dirakit oleh skrip:
+- Source aplikasi: **https://github.com/GodenID/Sistem-Checkin-Event-V2** (branch `main`).
+- Project Coolify: **gateon**, aplikasi **gateon-app**, database **gateon-db** (PostgreSQL).
+- Build memakai `Dockerfile` di root repo; setiap push ke `main` bisa memicu redeploy jika webhook GitHub diaktifkan di Coolify.
 
-```powershell
-$env:COOLIFY_TOKEN="token-anda"
-node scripts/deploy-coolify.mjs
-```
+Untuk mengakses kamera HP petugas, aplikasi perlu dibuka lewat **HTTPS** (bukan HTTP). Aktifkan SSL/domain di pengaturan aplikasi Coolify.
 
-Skrip akan membuat aplikasi `gateon-app`, mengatur `DATABASE_URL` dari database Coolify, lalu mengantrekan deployment. Domain/URL aplikasi dilihat di dashboard Coolify. Alternatif jika nanti ada Git repo: deploy langsung memakai `Dockerfile` yang ada di root project.
+Skrip `scripts/deploy-coolify.mjs` tetap tersedia sebagai alternatif deploy tanpa Git.
 
 Hasil build menghasilkan entri terpisah: `index.html`, `admin/index.html`, `scan/index.html`, `display/index.html`, dan `404.html`. Contoh konfigurasi Nginx untuk VPS ada di `deploy/nginx.conf.example`.
 

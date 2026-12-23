@@ -4,7 +4,7 @@ import {
   getServerState,
   isServerMode,
   setServerState,
-} from './serverSync'
+} from './serverSync.js'
 
 export const PARTICIPANTS_KEY = 'evt_checkin_participants_v3'
 export const ATTENDANCE_KEY = 'evt_checkin_attendance_v3'

@@ -1,4 +1,4 @@
-import { apiRequest, getServerSound, isServerMode, setServerSound } from './serverSync'
+import { apiRequest, getServerSound, isServerMode, setServerSound } from './serverSync.js'
 
 const CUSTOM_SOUND_KEY = 'evt_checkin_custom_sound_v1'
 const CUSTOM_SOUND_NAME_KEY = 'evt_checkin_custom_sound_name_v1'

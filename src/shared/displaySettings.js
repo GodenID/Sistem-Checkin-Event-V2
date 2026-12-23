@@ -1,4 +1,4 @@
-import { apiRequest, getServerState, isServerMode, setServerState } from './serverSync'
+import { apiRequest, getServerState, isServerMode, setServerState } from './serverSync.js'
 
 export const DISPLAY_SETTINGS_KEY = 'evt_display_settings_v1'
 
