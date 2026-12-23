@@ -57,11 +57,13 @@ const pageRoutes = {
 for (const [route, file] of Object.entries(pageRoutes)) {
   const paths = route === '/' ? ['/'] : [route, `${route}/`]
   app.get(paths, (req, res) => {
+    res.set('Cache-Control', 'no-store')
     res.sendFile(join(distDir, file))
   })
 }
 
 app.use((req, res) => {
+  res.set('Cache-Control', 'no-store')
   res.status(404).sendFile(join(distDir, '404.html'))
 })
 
