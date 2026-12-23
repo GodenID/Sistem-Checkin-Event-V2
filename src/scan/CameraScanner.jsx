@@ -23,12 +23,7 @@ export default function CameraScanner({ onDecoded, onClose }) {
 
       try {
         stream = await navigator.mediaDevices.getUserMedia({
-          video: {
-            facingMode: { ideal: 'environment' },
-            width: { ideal: 1280 },
-            height: { ideal: 720 },
-            focusMode: { ideal: 'continuous' },
-          },
+          video: { facingMode: { ideal: 'environment' } },
           audio: false,
         })
         if (cancelled) {
@@ -57,7 +52,7 @@ export default function CameraScanner({ onDecoded, onClose }) {
       if (decodedRef.current) return
 
       if (video && canvas && video.readyState === video.HAVE_ENOUGH_DATA) {
-        const maxWidth = 960
+        const maxWidth = 720
         const scale = Math.min(1, maxWidth / (video.videoWidth || maxWidth))
         const width = Math.round((video.videoWidth || maxWidth) * scale)
         const height = Math.round((video.videoHeight || maxWidth) * scale)
@@ -122,7 +117,6 @@ export default function CameraScanner({ onDecoded, onClose }) {
               <span className="camera-corner camera-corner--tr" />
               <span className="camera-corner camera-corner--bl" />
               <span className="camera-corner camera-corner--br" />
-              <span className="camera-laser" />
             </div>
           )}
           {!ready && !error && (
