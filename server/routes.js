@@ -1,0 +1,300 @@
+import { Router } from 'express'
+import { createId, hashPassword, verifyPassword } from './auth.js'
+import {
+  getAttendanceMap,
+  getSettings,
+  pool,
+  resetDemoParticipants,
+  toAttendance,
+  toOfficer,
+  toParticipant,
+} from './db.js'
+
+function normalizeGate(value) {
+  const gate = Number(value)
+  return Number.isInteger(gate) && gate >= 1 && gate <= 6 ? gate : null
+}
+
+function currentTime() {
+  const timeZone = process.env.APP_TIMEZONE || 'Asia/Jakarta'
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+    timeZone,
+  }).formatToParts(new Date())
+  const hour = parts.find((part) => part.type === 'hour')?.value ?? '00'
+  const minute = parts.find((part) => part.type === 'minute')?.value ?? '00'
+  return `${hour}:${minute}`
+}
+
+export function createApiRouter({ broadcast }) {
+  const router = Router()
+
+  router.get('/state', async (req, res, next) => {
+    try {
+      const [participants, attendance, officers, settings] = await Promise.all([
+        pool.query('SELECT * FROM participants ORDER BY registration_id'),
+        getAttendanceMap(),
+        pool.query('SELECT id, name, username, gate FROM officers ORDER BY name'),
+        getSettings(),
+      ])
+      res.json({
+        participants: participants.rows.map(toParticipant),
+        attendance,
+        officers: officers.rows.map(toOfficer),
+        settings: settings.display ?? null,
+      })
+    } catch (error) {
+      next(error)
+    }
+  })
+
+  router.get('/sound', async (req, res, next) => {
+    try {
+      const { rows } = await pool.query("SELECT value FROM app_settings WHERE key = 'sound'")
+      res.json(rows[0]?.value ?? null)
+    } catch (error) {
+      next(error)
+    }
+  })
+
+  router.put('/sound', async (req, res, next) => {
+    try {
+      const source = String(req.body?.source ?? '')
+      const name = String(req.body?.name ?? '').slice(0, 200)
+      if (!source.startsWith('data:audio/')) {
+        return res.status(400).json({ error: 'Format suara tidak valid' })
+      }
+      if (source.length > 3_000_000) {
+        return res.status(413).json({ error: 'Ukuran suara terlalu besar' })
+      }
+      const value = { source, name }
+      await pool.query(
+        `INSERT INTO app_settings (key, value) VALUES ('sound', $1::jsonb)
+         ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
+        [JSON.stringify(value)],
+      )
+      broadcast(['sound'])
+      res.json({ ok: true, name })
+    } catch (error) {
+      next(error)
+    }
+  })
+
+  router.delete('/sound', async (req, res, next) => {
+    try {
+      await pool.query("DELETE FROM app_settings WHERE key = 'sound'")
+      broadcast(['sound'])
+      res.json({ ok: true })
+    } catch (error) {
+      next(error)
+    }
+  })
+
+  router.put('/participants', async (req, res, next) => {
+    const participants = req.body?.participants
+    const mode = req.body?.mode === 'append' ? 'append' : 'replace'
+    if (!Array.isArray(participants)) {
+      return res.status(400).json({ error: 'participants harus berupa array' })
+    }
+
+    const client = await pool.connect()
+    try {
+      await client.query('BEGIN')
+      if (mode === 'replace') {
+        await client.query('DELETE FROM attendance')
+        await client.query('DELETE FROM participants')
+      }
+
+      for (const item of participants) {
+        const registrationId = String(item?.registrationId ?? '').trim()
+        const name = String(item?.name ?? '').trim()
+        const nik = String(item?.nik ?? '').trim()
+        if (!registrationId || !name || !nik) continue
+        const familyTotal = Math.max(1, Number.parseInt(item?.familyTotal, 10) || 1)
+        await client.query(
+          `INSERT INTO participants (registration_id, name, nik, division, family_total, qr_token)
+           VALUES ($1, $2, $3, $4, $5, $6)
+           ON CONFLICT (registration_id) DO UPDATE SET
+             name = EXCLUDED.name,
+             nik = EXCLUDED.nik,
+             division = EXCLUDED.division,
+             family_total = EXCLUDED.family_total,
+             qr_token = EXCLUDED.qr_token`,
+          [
+            registrationId,
+            name,
+            nik,
+            String(item?.division ?? ''),
+            familyTotal,
+            String(item?.qrToken ?? ''),
+          ],
+        )
+      }
+
+      await client.query('COMMIT')
+      broadcast(['participants', 'attendance'])
+      res.json({ ok: true })
+    } catch (error) {
+      await client.query('ROLLBACK')
+      next(error)
+    } finally {
+      client.release()
+    }
+  })
+
+  router.put('/attendance/:registrationId', async (req, res, next) => {
+    try {
+      const registrationId = String(req.params.registrationId ?? '').trim()
+      if (!registrationId) return res.status(400).json({ error: 'Registration ID wajib diisi' })
+
+      const gate = req.body?.gate == null ? null : normalizeGate(req.body.gate)
+      const officerName = String(req.body?.officerName ?? '').slice(0, 120)
+      const time = currentTime()
+
+      const inserted = await pool.query(
+        `INSERT INTO attendance (registration_id, time, gate, officer_name)
+         SELECT $1, $2, $3, $4
+         WHERE EXISTS (SELECT 1 FROM participants WHERE registration_id = $1)
+         ON CONFLICT (registration_id) DO NOTHING
+         RETURNING *`,
+        [registrationId, time, gate, officerName],
+      )
+
+      if (inserted.rowCount === 0) {
+        const existing = await pool.query(
+          'SELECT * FROM attendance WHERE registration_id = $1',
+          [registrationId],
+        )
+        if (existing.rowCount === 0) {
+          return res.status(404).json({ error: 'Peserta tidak ditemukan' })
+        }
+        return res.status(409).json({
+          error: 'QR sudah terpakai',
+          entry: toAttendance(existing.rows[0]),
+        })
+      }
+
+      const attendance = await getAttendanceMap()
+      broadcast(['attendance'])
+      res.json({ entry: toAttendance(inserted.rows[0]), attendance })
+    } catch (error) {
+      next(error)
+    }
+  })
+
+  router.delete('/attendance/:registrationId', async (req, res, next) => {
+    try {
+      const registrationId = String(req.params.registrationId ?? '').trim()
+      await pool.query('DELETE FROM attendance WHERE registration_id = $1', [registrationId])
+      const attendance = await getAttendanceMap()
+      broadcast(['attendance'])
+      res.json({ attendance })
+    } catch (error) {
+      next(error)
+    }
+  })
+
+  router.post('/officers/login', async (req, res, next) => {
+    try {
+      const username = String(req.body?.username ?? '').trim()
+      const password = String(req.body?.password ?? '')
+      if (!username || !password) {
+        return res.status(400).json({ error: 'Username dan password wajib diisi' })
+      }
+      const { rows } = await pool.query(
+        'SELECT * FROM officers WHERE lower(username) = lower($1) LIMIT 1',
+        [username],
+      )
+      const officer = rows[0]
+      if (!officer || !verifyPassword(password, officer.password_hash)) {
+        return res.status(401).json({ error: 'Username atau password salah' })
+      }
+      res.json({ officer: toOfficer(officer) })
+    } catch (error) {
+      next(error)
+    }
+  })
+
+  router.post('/officers', async (req, res, next) => {
+    try {
+      const id = String(req.body?.id ?? '').trim()
+      const name = String(req.body?.name ?? '').trim()
+      const username = String(req.body?.username ?? '').trim()
+      const password = String(req.body?.password ?? '')
+      const gate = normalizeGate(req.body?.gate) ?? 1
+
+      if (!name || !username) {
+        return res.status(400).json({ error: 'Nama dan username wajib diisi' })
+      }
+
+      if (id) {
+        const existing = await pool.query('SELECT * FROM officers WHERE id = $1', [id])
+        if (existing.rowCount === 0) return res.status(404).json({ error: 'Petugas tidak ditemukan' })
+        const passwordHash = password
+          ? hashPassword(password)
+          : existing.rows[0].password_hash
+        await pool.query(
+          'UPDATE officers SET name = $1, username = $2, password_hash = $3, gate = $4 WHERE id = $5',
+          [name, username, passwordHash, gate, id],
+        )
+      } else {
+        if (!password) return res.status(400).json({ error: 'Password wajib diisi untuk petugas baru' })
+        await pool.query(
+          'INSERT INTO officers (id, name, username, password_hash, gate) VALUES ($1, $2, $3, $4, $5)',
+          [createId('ofc'), name, username, hashPassword(password), gate],
+        )
+      }
+
+      broadcast(['officers'])
+      res.json({ ok: true })
+    } catch (error) {
+      if (error?.code === '23505') {
+        return res.status(409).json({ error: 'Username sudah dipakai petugas lain' })
+      }
+      next(error)
+    }
+  })
+
+  router.delete('/officers/:id', async (req, res, next) => {
+    try {
+      await pool.query('DELETE FROM officers WHERE id = $1', [req.params.id])
+      broadcast(['officers'])
+      res.json({ ok: true })
+    } catch (error) {
+      next(error)
+    }
+  })
+
+  router.put('/settings', async (req, res, next) => {
+    try {
+      const settings = req.body ?? {}
+      await pool.query(
+        `INSERT INTO app_settings (key, value) VALUES ('display', $1::jsonb)
+         ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
+        [JSON.stringify(settings)],
+      )
+      broadcast(['settings'])
+      res.json({ ok: true, settings })
+    } catch (error) {
+      next(error)
+    }
+  })
+
+  router.post('/reset-demo', async (req, res, next) => {
+    try {
+      await resetDemoParticipants()
+      broadcast(['participants', 'attendance'])
+      res.json({ ok: true })
+    } catch (error) {
+      next(error)
+    }
+  })
+
+  router.use((req, res) => {
+    res.status(404).json({ error: 'Endpoint tidak ditemukan' })
+  })
+
+  return router
+}
