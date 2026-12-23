@@ -171,7 +171,9 @@ export async function apiRequest(path, options = {}) {
       response.status === 401 &&
       !hasExplicitAuth &&
       path !== '/admin/login' &&
-      path !== '/officers/login'
+      path !== '/officers/login' &&
+      path !== '/checkin' &&
+      path !== '/officers/session'
     ) {
       clearAdminSession()
       window.dispatchEvent(new CustomEvent(ADMIN_UNAUTHORIZED_EVENT))
