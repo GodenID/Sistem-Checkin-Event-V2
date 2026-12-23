@@ -166,6 +166,62 @@ export async function requestCheckIn(registrationId, options = {}) {
   }
 }
 
+export async function requestParticipantPass(nik) {
+  const value = normalizeText(nik)
+  if (!value) return { ok: false, error: 'NIK wajib diisi.' }
+
+  if (!isServerMode()) {
+    const participant = findByNik(loadParticipants(), value)
+    if (!participant) return { ok: false, error: 'NIK tidak terdaftar.' }
+    return {
+      ok: true,
+      participant,
+      attendanceEntry: getAttendanceEntry(loadAttendance(), participant.registrationId),
+    }
+  }
+
+  try {
+    const data = await apiRequest('/participants/pass', {
+      method: 'POST',
+      body: JSON.stringify({ nik: value }),
+    })
+    return {
+      ok: true,
+      participant: data.participant,
+      attendanceEntry: data.attendanceEntry ?? null,
+    }
+  } catch (error) {
+    return {
+      ok: false,
+      error: error.status === 404 ? 'NIK tidak terdaftar.' : 'Gagal memuat tiket. Coba lagi.',
+    }
+  }
+}
+
+export async function requestScanLookup(code, session = null) {
+  if (!isServerMode()) {
+    const participant = findByNik(loadParticipants(), code)
+    if (!participant) return { ok: false, reason: 'not_found' }
+    return {
+      ok: true,
+      participant,
+      entry: getAttendanceEntry(loadAttendance(), participant.registrationId),
+    }
+  }
+
+  try {
+    const data = await apiRequest('/officers/lookup', {
+      method: 'POST',
+      headers: session?.token ? { Authorization: `Bearer ${session.token}` } : {},
+      body: JSON.stringify({ code }),
+    })
+    return { ok: true, participant: data.participant, entry: data.entry ?? null }
+  } catch (error) {
+    if (error.status === 401) return { ok: false, reason: 'unauthorized' }
+    return { ok: false, reason: 'not_found' }
+  }
+}
+
 export async function requestScanCheckIn(code, session = null) {
   const officer = session?.officer ?? null
 

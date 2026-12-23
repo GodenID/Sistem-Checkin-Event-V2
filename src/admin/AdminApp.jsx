@@ -26,6 +26,7 @@ import {
   clearAdminSession,
   isServerMode,
   loadAdminSession,
+  refreshServerState,
 } from '../shared/serverSync'
 import { playChime } from '../shared/sound'
 import { downloadTokenTemplate, downloadParticipantTemplate } from '../shared/spreadsheet'
@@ -293,8 +294,13 @@ export default function AdminApp() {
     }
   }, [participants, attendance])
 
+  function handleAdminLogin(session) {
+    setAdminSession(session)
+    refreshServerState().catch(() => {})
+  }
+
   if (isServerMode() && !adminSession) {
-    return <AdminLogin onLogin={setAdminSession} />
+    return <AdminLogin onLogin={handleAdminLogin} />
   }
 
   return (

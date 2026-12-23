@@ -11,6 +11,51 @@ import {
   toParticipant,
 } from './db.js'
 
+const MAX_LOGIN_ATTEMPTS = 5
+const LOGIN_LOCK_MS = 2 * 60 * 1000
+const loginAttempts = new Map()
+
+function clientIp(req) {
+  const forwarded = String(req.headers['x-forwarded-for'] ?? '').split(',')[0].trim()
+  return forwarded || req.ip || req.socket?.remoteAddress || 'unknown'
+}
+
+function attemptKey(scope, req, username) {
+  return `${scope}|${clientIp(req)}|${String(username ?? '').trim().toLowerCase()}`
+}
+
+function checkLoginLock(key) {
+  const record = loginAttempts.get(key)
+  if (!record) return { locked: false }
+  if (record.lockedUntil && record.lockedUntil > Date.now()) {
+    return { locked: true, retryAfter: Math.ceil((record.lockedUntil - Date.now()) / 1000) }
+  }
+  if (record.lockedUntil) loginAttempts.delete(key)
+  return { locked: false }
+}
+
+function registerLoginFailure(key) {
+  const record = loginAttempts.get(key) ?? { failures: 0, lockedUntil: 0 }
+  record.failures += 1
+  if (record.failures >= MAX_LOGIN_ATTEMPTS) {
+    record.lockedUntil = Date.now() + LOGIN_LOCK_MS
+    record.failures = 0
+  }
+  loginAttempts.set(key, record)
+  return record
+}
+
+function clearLoginAttempts(key) {
+  loginAttempts.delete(key)
+}
+
+function lockResponse(res, retryAfter) {
+  return res.status(429).json({
+    error: `Terlalu banyak percobaan. Coba lagi dalam ${retryAfter} detik.`,
+    retryAfter,
+  })
+}
+
 function normalizeGate(value) {
   const gate = Number(value)
   return Number.isInteger(gate) && gate >= 1 && gate <= 6 ? gate : null
@@ -32,23 +77,27 @@ function currentTime() {
 export function createApiRouter({ broadcast }) {
   const router = Router()
 
+  async function getAdminSession(req) {
+    const header = String(req.headers.authorization ?? '')
+    const token = header.startsWith('Bearer ') ? header.slice(7).trim() : ''
+    if (!token) return null
+    const { rows } = await pool.query(
+      `SELECT s.token, u.username
+       FROM admin_sessions s
+       JOIN admin_users u ON u.id = s.admin_id
+       WHERE s.token = $1 AND s.expires_at > now()`,
+      [token],
+    )
+    return rows[0] ?? null
+  }
+
   async function requireAdmin(req, res, next) {
     try {
-      const header = String(req.headers.authorization ?? '')
-      const token = header.startsWith('Bearer ') ? header.slice(7).trim() : ''
-      if (!token) return res.status(401).json({ error: 'Login admin diperlukan' })
-
-      const { rows } = await pool.query(
-        `SELECT s.token, u.username
-         FROM admin_sessions s
-         JOIN admin_users u ON u.id = s.admin_id
-         WHERE s.token = $1 AND s.expires_at > now()`,
-        [token],
-      )
-      if (rows.length === 0) {
+      const session = await getAdminSession(req)
+      if (!session) {
         return res.status(401).json({ error: 'Sesi admin tidak valid atau kedaluwarsa' })
       }
-      req.admin = { username: rows[0].username, token }
+      req.admin = { username: session.username, token: session.token }
       next()
     } catch (error) {
       next(error)
@@ -86,15 +135,21 @@ export function createApiRouter({ broadcast }) {
         return res.status(400).json({ error: 'Username dan password admin wajib diisi' })
       }
 
+      const attempt = attemptKey('admin', req, username)
+      const lock = checkLoginLock(attempt)
+      if (lock.locked) return lockResponse(res, lock.retryAfter)
+
       const { rows } = await pool.query(
         'SELECT * FROM admin_users WHERE lower(username) = lower($1) LIMIT 1',
         [username],
       )
       const admin = rows[0]
       if (!admin || !verifyPassword(password, admin.password_hash)) {
+        registerLoginFailure(attempt)
         return res.status(401).json({ error: 'Username atau password admin salah' })
       }
 
+      clearLoginAttempts(attempt)
       await pool.query('DELETE FROM admin_sessions WHERE expires_at < now()')
       const token = randomBytes(32).toString('hex')
       const expiresAt = new Date(Date.now() + 12 * 60 * 60 * 1000)
@@ -112,6 +167,19 @@ export function createApiRouter({ broadcast }) {
     res.json({ admin: { username: req.admin.username } })
   })
 
+  router.post('/admin/unlock-login', requireAdmin, (req, res) => {
+    const username = String(req.body?.username ?? '').trim().toLowerCase()
+    let removed = 0
+    for (const key of [...loginAttempts.keys()]) {
+      const keyUsername = key.split('|').slice(2).join('|')
+      if (!username || keyUsername === username) {
+        loginAttempts.delete(key)
+        removed += 1
+      }
+    }
+    res.json({ ok: true, removed })
+  })
+
   router.post('/admin/logout', requireAdmin, async (req, res, next) => {
     try {
       await pool.query('DELETE FROM admin_sessions WHERE token = $1', [req.admin.token])
@@ -123,17 +191,63 @@ export function createApiRouter({ broadcast }) {
 
   router.get('/state', async (req, res, next) => {
     try {
-      const [participants, attendance, officers, settings] = await Promise.all([
+      const [admin, participants, attendance, officers, settings] = await Promise.all([
+        getAdminSession(req),
         pool.query('SELECT * FROM participants ORDER BY registration_id'),
         getAttendanceMap(),
         pool.query('SELECT id, name, username, gate FROM officers ORDER BY name'),
         getSettings(),
       ])
+
+      if (!admin) {
+        // Public pages (display/pass) only need limited fields.
+        return res.json({
+          participants: participants.rows.map((row) => ({
+            registrationId: row.registration_id,
+            name: row.name,
+            division: row.division,
+            familyTotal: row.family_total,
+          })),
+          attendance: Object.fromEntries(
+            Object.entries(attendance).map(([id, entry]) => [
+              id,
+              { time: entry.time, gate: entry.gate, checkedInAt: entry.checkedInAt },
+            ]),
+          ),
+          officers: [],
+          settings: settings.display ?? null,
+        })
+      }
+
       res.json({
         participants: participants.rows.map(toParticipant),
         attendance,
         officers: officers.rows.map(toOfficer),
         settings: settings.display ?? null,
+      })
+    } catch (error) {
+      next(error)
+    }
+  })
+
+  router.post('/participants/pass', async (req, res, next) => {
+    try {
+      const nik = String(req.body?.nik ?? '').trim().toLowerCase()
+      if (!nik) return res.status(400).json({ error: 'NIK wajib diisi' })
+
+      const { rows } = await pool.query(
+        'SELECT * FROM participants WHERE lower(nik) = $1 LIMIT 1',
+        [nik],
+      )
+      if (rows.length === 0) return res.status(404).json({ error: 'NIK tidak terdaftar' })
+
+      const attendance = await pool.query(
+        'SELECT * FROM attendance WHERE registration_id = $1',
+        [rows[0].registration_id],
+      )
+      res.json({
+        participant: toParticipant(rows[0]),
+        attendanceEntry: attendance.rows[0] ? toAttendance(attendance.rows[0]) : null,
       })
     } catch (error) {
       next(error)
@@ -241,6 +355,46 @@ export function createApiRouter({ broadcast }) {
       ])
       broadcast(['participants', 'attendance'])
       res.json({ ok: true })
+    } catch (error) {
+      next(error)
+    }
+  })
+
+  router.post('/officers/lookup', requireOfficer, async (req, res, next) => {
+    try {
+      const code = String(req.body?.code ?? '').trim().toLowerCase()
+      if (!code) return res.status(400).json({ error: 'Kode wajib diisi' })
+
+      const found = await pool.query(
+        `SELECT * FROM participants
+         WHERE lower(qr_token) = $1 OR lower(registration_id) = $1 OR lower(nik) = $1
+         ORDER BY CASE
+           WHEN lower(qr_token) = $1 THEN 0
+           WHEN lower(registration_id) = $1 THEN 1
+           ELSE 2
+         END
+         LIMIT 1`,
+        [code],
+      )
+      if (found.rowCount === 0) {
+        return res.status(404).json({ error: 'Peserta tidak ditemukan' })
+      }
+
+      const row = found.rows[0]
+      const attendance = await pool.query(
+        'SELECT * FROM attendance WHERE registration_id = $1',
+        [row.registration_id],
+      )
+      res.json({
+        participant: {
+          registrationId: row.registration_id,
+          name: row.name,
+          nik: row.nik,
+          division: row.division,
+          familyTotal: row.family_total,
+        },
+        entry: attendance.rows[0] ? toAttendance(attendance.rows[0]) : null,
+      })
     } catch (error) {
       next(error)
     }
@@ -358,15 +512,22 @@ export function createApiRouter({ broadcast }) {
       if (!username || !password) {
         return res.status(400).json({ error: 'Username dan password wajib diisi' })
       }
+
+      const attempt = attemptKey('officer', req, username)
+      const lock = checkLoginLock(attempt)
+      if (lock.locked) return lockResponse(res, lock.retryAfter)
+
       const { rows } = await pool.query(
         'SELECT * FROM officers WHERE lower(username) = lower($1) LIMIT 1',
         [username],
       )
       const officer = rows[0]
       if (!officer || !verifyPassword(password, officer.password_hash)) {
+        registerLoginFailure(attempt)
         return res.status(401).json({ error: 'Username atau password salah' })
       }
 
+      clearLoginAttempts(attempt)
       await pool.query('DELETE FROM officer_sessions WHERE expires_at < now()')
       const sessionToken = randomBytes(32).toString('hex')
       const expiresAt = new Date(Date.now() + 12 * 60 * 60 * 1000)

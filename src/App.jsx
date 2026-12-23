@@ -6,58 +6,96 @@ import {
   ATTENDANCE_KEY,
   PARTICIPANTS_KEY,
   clearSession,
-  findByNik,
-  getAttendanceEntry,
-  loadAttendance,
-  loadParticipants,
   loadSession,
+  requestParticipantPass,
   saveSession,
 } from './shared/eventData'
 
 export default function App() {
-  const [participants, setParticipants] = useState(loadParticipants)
-  const [attendance, setAttendance] = useState(loadAttendance)
   const [sessionNik, setSessionNik] = useState(loadSession)
+  const [pass, setPass] = useState(null)
+  const [isLoading, setIsLoading] = useState(() => Boolean(loadSession()))
 
   useEffect(() => {
-    function refresh() {
-      setParticipants(loadParticipants())
-      setAttendance(loadAttendance())
+    let cancelled = false
+
+    async function refresh() {
+      if (!sessionNik) {
+        setPass(null)
+        setIsLoading(false)
+        return
+      }
+
+      const result = await requestParticipantPass(sessionNik)
+      if (cancelled) return
+
+      if (result.ok) {
+        setPass({
+          participant: result.participant,
+          attendanceEntry: result.attendanceEntry,
+        })
+      } else {
+        clearSession()
+        setSessionNik('')
+        setPass(null)
+      }
+      setIsLoading(false)
     }
+
+    refresh()
+
+    function handleSync() {
+      refresh()
+    }
+
+    window.addEventListener(SYNC_EVENT, handleSync)
+    return () => {
+      cancelled = true
+      window.removeEventListener(SYNC_EVENT, handleSync)
+    }
+  }, [sessionNik])
+
+  useEffect(() => {
     function handleStorage(event) {
-      if (event.key === PARTICIPANTS_KEY || event.key === ATTENDANCE_KEY) refresh()
+      if (event.key === ATTENDANCE_KEY || event.key === PARTICIPANTS_KEY) {
+        window.dispatchEvent(new CustomEvent(SYNC_EVENT, { detail: { scopes: ['storage'] } }))
+      }
     }
     window.addEventListener('storage', handleStorage)
-    window.addEventListener(SYNC_EVENT, refresh)
-    return () => {
-      window.removeEventListener('storage', handleStorage)
-      window.removeEventListener(SYNC_EVENT, refresh)
-    }
+    return () => window.removeEventListener('storage', handleStorage)
   }, [])
 
-  const participant = findByNik(participants, sessionNik)
-  const attendanceEntry = participant
-    ? getAttendanceEntry(attendance, participant.registrationId)
-    : null
-
-  function handleLogin(selected) {
-    saveSession(selected.nik)
-    setSessionNik(selected.nik)
+  async function handleLogin(nik) {
+    const result = await requestParticipantPass(nik)
+    if (!result.ok) return { ok: false, error: result.error }
+    saveSession(result.participant.nik)
+    setIsLoading(true)
+    setSessionNik(result.participant.nik)
+    return { ok: true }
   }
 
   function handleLogout() {
     clearSession()
     setSessionNik('')
+    setPass(null)
   }
 
-  if (!participant) {
-    return <LoginScreen participants={participants} onLogin={handleLogin} />
+  if (isLoading && sessionNik) {
+    return (
+      <main className="login-page">
+        <p className="pass-loading">Memuat tiket…</p>
+      </main>
+    )
+  }
+
+  if (!pass) {
+    return <LoginScreen onLogin={handleLogin} />
   }
 
   return (
     <PassScreen
-      participant={participant}
-      attendanceEntry={attendanceEntry}
+      participant={pass.participant}
+      attendanceEntry={pass.attendanceEntry}
       onLogout={handleLogout}
     />
   )

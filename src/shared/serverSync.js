@@ -77,7 +77,10 @@ async function fetchJson(path, options) {
 }
 
 async function fetchState() {
-  const { response, body } = await fetchJson('/api/state')
+  const session = loadAdminSession()
+  const { response, body } = await fetchJson('/api/state', {
+    headers: session?.token ? { Authorization: `Bearer ${session.token}` } : {},
+  })
   if (!response.ok || !body) throw new Error(`Tidak dapat memuat data (${response.status})`)
   return body
 }

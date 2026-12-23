@@ -69,18 +69,15 @@ export function authenticateOfficer(username, password) {
 export async function requestOfficerLogin(username, password) {
   if (!isServerMode()) {
     const officer = authenticateOfficer(username, password)
-    return officer ? { officer, token: null } : null
+    if (!officer) throw new Error('Username atau password salah.')
+    return { officer, token: null }
   }
-  try {
-    const data = await apiRequest('/officers/login', {
-      method: 'POST',
-      body: JSON.stringify({ username, password }),
-    })
-    if (!data?.officer) return null
-    return { officer: data.officer, token: data.token ?? null }
-  } catch {
-    return null
-  }
+  const data = await apiRequest('/officers/login', {
+    method: 'POST',
+    body: JSON.stringify({ username, password }),
+  })
+  if (!data?.officer) throw new Error('Username atau password salah.')
+  return { officer: data.officer, token: data.token ?? null }
 }
 
 export async function requestOfficerLogout() {

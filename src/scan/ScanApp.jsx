@@ -4,13 +4,11 @@ import { IconAlert, IconCheck, IconClose, IconLogout, IconQr, IconSearch } from 
 import Logo from '../components/Logo'
 import {
   ATTENDANCE_KEY,
-  PARTICIPANTS_KEY,
-  findByNik,
   getAttendanceEntry,
   loadAttendance,
-  loadParticipants,
   normalizeText,
   requestScanCheckIn,
+  requestScanLookup,
 } from '../shared/eventData'
 import {
   clearScanSession,
@@ -34,13 +32,14 @@ function OfficerLogin({ onLogin }) {
     event.preventDefault()
     if (isSubmitting) return
     setIsSubmitting(true)
-    const session = await requestOfficerLogin(username, password)
-    setIsSubmitting(false)
-    if (!session) {
-      setError('Username atau password salah. Hubungi admin jika belum memiliki akun.')
-      return
+    try {
+      const session = await requestOfficerLogin(username, password)
+      onLogin(session)
+    } catch (err) {
+      setError(err.message || 'Username atau password salah. Hubungi admin jika belum memiliki akun.')
+    } finally {
+      setIsSubmitting(false)
     }
-    onLogin(session)
   }
 
   return (
@@ -184,7 +183,6 @@ function ResultModal({ result, onConfirm, onCancel }) {
 export default function ScanApp() {
   const [scanSession, setScanSession] = useState(loadScanSession)
   const officer = scanSession?.officer ?? null
-  const [participants, setParticipants] = useState(loadParticipants)
   const [attendance, setAttendance] = useState(loadAttendance)
   const [code, setCode] = useState('')
   const [result, setResult] = useState(null)
@@ -211,11 +209,10 @@ export default function ScanApp() {
 
   useEffect(() => {
     function refresh() {
-      setParticipants(loadParticipants())
       setAttendance(loadAttendance())
     }
     function handleStorage(event) {
-      if (event.key === PARTICIPANTS_KEY || event.key === ATTENDANCE_KEY) refresh()
+      if (event.key === ATTENDANCE_KEY) refresh()
     }
     window.addEventListener('storage', handleStorage)
     window.addEventListener(SYNC_EVENT, refresh)
@@ -239,12 +236,18 @@ export default function ScanApp() {
   }
 
   const processValue = useCallback(
-    (rawValue) => {
+    async (rawValue) => {
       const value = normalizeText(rawValue)
       if (!value) return
 
-      const participant = findByNik(participants, value)
-      if (!participant) {
+      const response = await requestScanLookup(value, scanSession)
+      if (!response.ok) {
+        if (response.reason === 'unauthorized') {
+          clearScanSession()
+          setScanSession(null)
+          setFeedback({ tone: 'error', message: 'Sesi petugas berakhir. Silakan login ulang.' })
+          return
+        }
         setNotFound(value)
         setCode('')
         focusInput()
@@ -252,11 +255,15 @@ export default function ScanApp() {
       }
 
       setNotFound('')
-      const entry = getAttendanceEntry(attendance, participant.registrationId)
-      setResult({ participant, entry, gate: officer?.gate ?? null, rawCode: value })
+      setResult({
+        participant: response.participant,
+        entry: response.entry,
+        gate: officer?.gate ?? null,
+        rawCode: value,
+      })
       setCode('')
     },
-    [participants, attendance, officer, focusInput],
+    [scanSession, officer, focusInput],
   )
 
   function handleScanSubmit(event) {

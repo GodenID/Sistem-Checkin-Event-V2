@@ -139,6 +139,14 @@ Catatan: display membaca data dari `localStorage` browser yang sama. Jika HP pet
 
 Komponen `ConnectionStatus` memantau `navigator.onLine` dan event `online`/`offline`, ditampilkan di header admin, scan, tiket peserta, dan display TV.
 
+## Keamanan
+
+- `/api/state` publik hanya mengembalikan data terbatas (tanpa NIK/QR token); data lengkap hanya untuk sesi admin.
+- Tiket peserta diambil per NIK lewat `/api/participants/pass`, dan lookup scan lewat `/api/officers/lookup` yang membutuhkan sesi petugas.
+- Login admin & petugas dibatasi **5 percobaan gagal per IP + username**, lalu terkunci **2 menit**. Admin dapat membuka kunci dari tab **Petugas → Buka Kunci Login**.
+- Sesi admin/petugas berupa token acak 256-bit berlaku 12 jam; password disimpan sebagai hash scrypt. Endpoint tulis memerlukan sesi valid.
+- Login peserta masih berbasis NIK (tanpa PIN); QR token hanya dikirim untuk NIK yang cocok.
+
 ## Penyimpanan
 
 - **Mode server**: peserta, QR token, check in (waktu, gate, petugas), akun petugas, pengaturan display, dan suara chime disimpan di PostgreSQL. Perubahan disiarkan via WebSocket (`/ws`) sehingga semua halaman ter-update tanpa refresh. Sesi peserta dan sesi scan tetap disimpan di perangkat.

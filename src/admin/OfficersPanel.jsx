@@ -6,7 +6,7 @@ import {
   requestDeleteOfficer,
   requestSaveOfficer,
 } from '../shared/officers'
-import { SYNC_EVENT } from '../shared/serverSync'
+import { SYNC_EVENT, apiRequest, isServerMode } from '../shared/serverSync'
 
 const EMPTY_FORM = { name: '', username: '', password: '', gate: 1 }
 
@@ -16,6 +16,8 @@ export default function OfficersPanel({ notify }) {
   const [editingId, setEditingId] = useState(null)
   const [error, setError] = useState('')
   const [revealed, setRevealed] = useState([])
+  const [unlockUsername, setUnlockUsername] = useState('')
+  const [unlockMessage, setUnlockMessage] = useState('')
 
   useEffect(() => {
     function refresh() {
@@ -86,6 +88,24 @@ export default function OfficersPanel({ notify }) {
     })
     setEditingId(officer.id)
     setError('')
+  }
+
+  async function handleUnlock(event) {
+    event.preventDefault()
+    try {
+      const data = await apiRequest('/admin/unlock-login', {
+        method: 'POST',
+        body: JSON.stringify({ username: unlockUsername }),
+      })
+      setUnlockMessage(
+        data.removed > 0
+          ? `Kunci login dibuka untuk ${unlockUsername || 'semua username'}.`
+          : 'Tidak ada kunci aktif untuk username tersebut.',
+      )
+      setUnlockUsername('')
+    } catch {
+      setUnlockMessage('Gagal membuka kunci. Pastikan sesi admin masih aktif.')
+    }
   }
 
   async function handleDelete(officer) {
@@ -270,6 +290,28 @@ export default function OfficersPanel({ notify }) {
           )}
         </section>
       </div>
+
+      {isServerMode() && (
+        <section className="sub-card sub-card--spaced">
+          <h3>Buka Kunci Login</h3>
+          <p className="panel-description panel-description--tight">
+            Login otomatis terkunci 2 menit setelah 5 percobaan gagal (per IP + username).
+            Masukkan username untuk membukanya langsung.
+          </p>
+          <form className="unlock-form" onSubmit={handleUnlock}>
+            <input
+              className="text-input"
+              type="text"
+              placeholder="Username petugas atau admin"
+              value={unlockUsername}
+              onChange={(event) => { setUnlockUsername(event.target.value); setUnlockMessage('') }}
+              aria-label="Username yang dibuka kuncinya"
+            />
+            <button type="submit" className="btn btn--primary btn--sm">Buka Kunci</button>
+          </form>
+          {unlockMessage && <p className="unlock-message">{unlockMessage}</p>}
+        </section>
+      )}
     </div>
   )
 }

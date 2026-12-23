@@ -1,10 +1,10 @@
 import { useRef, useState } from 'react'
-import { findByNik, normalizeText } from '../shared/eventData'
+import { normalizeText } from '../shared/eventData'
 import { EVENT_NAME } from '../shared/eventInfo'
 import { IconAlert, IconArrowRight, IconIdCard } from './Icons'
 import Logo from './Logo'
 
-export default function LoginScreen({ participants, onLogin }) {
+export default function LoginScreen({ onLogin }) {
   const [nik, setNik] = useState('')
   const [error, setError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -15,7 +15,7 @@ export default function LoginScreen({ participants, onLogin }) {
     if (error) setError('')
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault()
     if (isSubmitting) return
 
@@ -26,15 +26,13 @@ export default function LoginScreen({ participants, onLogin }) {
       return
     }
 
-    const participant = findByNik(participants, value)
-    if (!participant) {
-      setError('NIK tidak terdaftar dalam daftar peserta event.')
-      inputRef.current?.focus()
-      return
-    }
-
     setIsSubmitting(true)
-    window.setTimeout(() => onLogin(participant), 180)
+    const result = await onLogin(value)
+    setIsSubmitting(false)
+    if (!result?.ok) {
+      setError(result?.error ?? 'NIK tidak terdaftar dalam daftar peserta event.')
+      inputRef.current?.focus()
+    }
   }
 
   return (
