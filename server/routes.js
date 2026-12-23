@@ -55,6 +55,29 @@ export function createApiRouter({ broadcast }) {
     }
   }
 
+  async function requireOfficer(req, res, next) {
+    try {
+      const header = String(req.headers.authorization ?? '')
+      const token = header.startsWith('Bearer ') ? header.slice(7).trim() : ''
+      if (!token) return res.status(401).json({ error: 'Login petugas diperlukan' })
+
+      const { rows } = await pool.query(
+        `SELECT s.token, o.id, o.name, o.username, o.gate
+         FROM officer_sessions s
+         JOIN officers o ON o.id = s.officer_id
+         WHERE s.token = $1 AND s.expires_at > now()`,
+        [token],
+      )
+      if (rows.length === 0) {
+        return res.status(401).json({ error: 'Sesi petugas tidak valid atau kedaluwarsa' })
+      }
+      req.officer = { ...toOfficer(rows[0]), token }
+      next()
+    } catch (error) {
+      next(error)
+    }
+  }
+
   router.post('/admin/login', async (req, res, next) => {
     try {
       const username = String(req.body?.username ?? '').trim()
@@ -223,7 +246,60 @@ export function createApiRouter({ broadcast }) {
     }
   })
 
-  router.put('/attendance/:registrationId', async (req, res, next) => {
+  router.post('/checkin', requireOfficer, async (req, res, next) => {
+    try {
+      const code = String(req.body?.code ?? '').trim().toLowerCase()
+      if (!code) return res.status(400).json({ error: 'Kode QR wajib diisi' })
+
+      const found = await pool.query(
+        `SELECT * FROM participants
+         WHERE lower(qr_token) = $1 OR lower(registration_id) = $1 OR lower(nik) = $1
+         ORDER BY CASE
+           WHEN lower(qr_token) = $1 THEN 0
+           WHEN lower(registration_id) = $1 THEN 1
+           ELSE 2
+         END
+         LIMIT 1`,
+        [code],
+      )
+      if (found.rowCount === 0) {
+        return res.status(404).json({ error: 'Peserta tidak ditemukan' })
+      }
+
+      const participant = found.rows[0]
+      const inserted = await pool.query(
+        `INSERT INTO attendance (registration_id, time, gate, officer_name)
+         VALUES ($1, $2, $3, $4)
+         ON CONFLICT (registration_id) DO NOTHING
+         RETURNING *`,
+        [participant.registration_id, currentTime(), req.officer.gate, req.officer.name],
+      )
+
+      if (inserted.rowCount === 0) {
+        const existing = await pool.query(
+          'SELECT * FROM attendance WHERE registration_id = $1',
+          [participant.registration_id],
+        )
+        return res.status(409).json({
+          error: 'QR sudah terpakai',
+          entry: toAttendance(existing.rows[0]),
+          participant: toParticipant(participant),
+        })
+      }
+
+      const attendance = await getAttendanceMap()
+      broadcast(['attendance'])
+      res.json({
+        participant: toParticipant(participant),
+        entry: toAttendance(inserted.rows[0]),
+        attendance,
+      })
+    } catch (error) {
+      next(error)
+    }
+  })
+
+  router.put('/attendance/:registrationId', requireAdmin, async (req, res, next) => {
     try {
       const registrationId = String(req.params.registrationId ?? '').trim()
       if (!registrationId) return res.status(400).json({ error: 'Registration ID wajib diisi' })
@@ -290,7 +366,28 @@ export function createApiRouter({ broadcast }) {
       if (!officer || !verifyPassword(password, officer.password_hash)) {
         return res.status(401).json({ error: 'Username atau password salah' })
       }
-      res.json({ officer: toOfficer(officer) })
+
+      await pool.query('DELETE FROM officer_sessions WHERE expires_at < now()')
+      const sessionToken = randomBytes(32).toString('hex')
+      const expiresAt = new Date(Date.now() + 12 * 60 * 60 * 1000)
+      await pool.query(
+        'INSERT INTO officer_sessions (token, officer_id, expires_at) VALUES ($1, $2, $3)',
+        [sessionToken, officer.id, expiresAt],
+      )
+      res.json({ token: sessionToken, officer: toOfficer(officer) })
+    } catch (error) {
+      next(error)
+    }
+  })
+
+  router.get('/officers/me', requireOfficer, (req, res) => {
+    res.json({ officer: { id: req.officer.id, name: req.officer.name, username: req.officer.username, gate: req.officer.gate } })
+  })
+
+  router.delete('/officers/session', requireOfficer, async (req, res, next) => {
+    try {
+      await pool.query('DELETE FROM officer_sessions WHERE token = $1', [req.officer.token])
+      res.json({ ok: true })
     } catch (error) {
       next(error)
     }

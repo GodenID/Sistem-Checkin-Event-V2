@@ -55,6 +55,12 @@ const SCHEMA = `
     expires_at TIMESTAMPTZ NOT NULL
   );
 
+  CREATE TABLE IF NOT EXISTS officer_sessions (
+    token TEXT PRIMARY KEY,
+    officer_id TEXT NOT NULL REFERENCES officers(id) ON DELETE CASCADE,
+    expires_at TIMESTAMPTZ NOT NULL
+  );
+
   CREATE INDEX IF NOT EXISTS attendance_gate_idx ON attendance (gate);
 `
 

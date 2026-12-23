@@ -10,12 +10,13 @@ import {
   loadAttendance,
   loadParticipants,
   normalizeText,
-  requestCheckIn,
+  requestScanCheckIn,
 } from '../shared/eventData'
 import {
   clearScanSession,
   loadScanSession,
   requestOfficerLogin,
+  requestOfficerLogout,
   saveScanSession,
 } from '../shared/officers'
 import { SYNC_EVENT } from '../shared/serverSync'
@@ -33,13 +34,13 @@ function OfficerLogin({ onLogin }) {
     event.preventDefault()
     if (isSubmitting) return
     setIsSubmitting(true)
-    const officer = await requestOfficerLogin(username, password)
+    const session = await requestOfficerLogin(username, password)
     setIsSubmitting(false)
-    if (!officer) {
+    if (!session) {
       setError('Username atau password salah. Hubungi admin jika belum memiliki akun.')
       return
     }
-    onLogin(officer)
+    onLogin(session)
   }
 
   return (
@@ -181,7 +182,8 @@ function ResultModal({ result, onConfirm, onCancel }) {
 }
 
 export default function ScanApp() {
-  const [officer, setOfficer] = useState(loadScanSession)
+  const [scanSession, setScanSession] = useState(loadScanSession)
+  const officer = scanSession?.officer ?? null
   const [participants, setParticipants] = useState(loadParticipants)
   const [attendance, setAttendance] = useState(loadAttendance)
   const [code, setCode] = useState('')
@@ -223,14 +225,15 @@ export default function ScanApp() {
     }
   }, [])
 
-  function handleLogin(selected) {
-    saveScanSession(selected.id)
-    setOfficer(selected)
+  function handleLogin(session) {
+    saveScanSession(session)
+    setScanSession(session)
   }
 
   function handleLogout() {
+    requestOfficerLogout()
     clearScanSession()
-    setOfficer(null)
+    setScanSession(null)
     setCode('')
     setResult(null)
   }
@@ -250,7 +253,7 @@ export default function ScanApp() {
 
       setNotFound('')
       const entry = getAttendanceEntry(attendance, participant.registrationId)
-      setResult({ participant, entry, gate: officer?.gate ?? null })
+      setResult({ participant, entry, gate: officer?.gate ?? null, rawCode: value })
       setCode('')
     },
     [participants, attendance, officer, focusInput],
@@ -273,10 +276,7 @@ export default function ScanApp() {
 
   async function handleConfirm() {
     if (!result || result.entry) return
-    const response = await requestCheckIn(result.participant.registrationId, {
-      gate: result.gate,
-      officerName: officer.name,
-    })
+    const response = await requestScanCheckIn(result.rawCode, scanSession)
 
     if (!response.ok) {
       if (response.reason === 'used') {
@@ -286,6 +286,13 @@ export default function ScanApp() {
             : previous,
         )
         setFeedback({ tone: 'error', message: 'QR sudah terpakai dan tidak dapat dipakai lagi.' })
+      } else if (response.reason === 'not_found') {
+        setResult(null)
+        setNotFound(result.rawCode)
+        setFeedback({ tone: 'error', message: 'Peserta tidak ditemukan.' })
+      } else if (response.reason === 'unauthorized') {
+        setFeedback({ tone: 'error', message: 'Sesi petugas berakhir. Silakan login ulang.' })
+        handleLogout()
       } else {
         setFeedback({ tone: 'error', message: 'Gagal menyimpan check in. Coba lagi.' })
       }
@@ -296,16 +303,19 @@ export default function ScanApp() {
     playChime()
     setRecent((list) => [
       {
-        registrationId: result.participant.registrationId,
-        name: result.participant.name,
+        registrationId: response.participant?.registrationId ?? result.participant.registrationId,
+        name: response.participant?.name ?? result.participant.name,
         gate: result.gate,
-        time: getAttendanceEntry(response.attendance, result.participant.registrationId)?.time ?? '',
+        time:
+          response.entry?.time ??
+          getAttendanceEntry(response.attendance, result.participant.registrationId)?.time ??
+          '',
       },
       ...list,
     ].slice(0, 5))
     setFeedback({
       tone: 'success',
-      message: `${result.participant.name} berhasil check in di Gate ${result.gate}.`,
+      message: `${response.participant?.name ?? result.participant.name} berhasil check in di Gate ${result.gate}.`,
     })
     setResult(null)
     if (lastSourceRef.current === 'camera') setCameraOpen(true)

@@ -97,11 +97,11 @@ Hasil build menghasilkan entri terpisah: `index.html`, `admin/index.html`, `scan
 
 ## Halaman Scan Petugas (`/scan`)
 
-1. Petugas login dengan username & password yang dibuat admin.
+1. Petugas login dengan username & password yang dibuat admin. Server membuat **sesi petugas** (token berlaku 12 jam).
 2. Scan QR peserta dengan **kamera HP petugas** (tombol **Scan dengan Kamera HP**), scanner keyboard-wedge, atau tempel QR Token / Registration ID / NIK lalu tekan **Cari**. Kamera memerlukan HTTPS atau `localhost` serta izin kamera dari browser.
 3. Muncul modal berisi **Registration ID**, **Nama**, **NIK**, dan **Total Keluarga** (termasuk peserta).
-4. **Konfirmasi** → check in tercatat beserta **Gate** penugasan petugas dan nama petugas. **Batal** → QR dapat dipindai ulang.
-5. QR yang sudah terpakai menampilkan peringatan dan tombol konfirmasi dinonaktifkan.
+4. **Konfirmasi** → isi QR dikirim ke server, server yang mencari peserta dan mencatat check in memakai **Gate + nama petugas dari sesi petugas** (bukan dari browser). **Batal** → QR dapat dipindai ulang.
+5. QR yang sudah terpakai ditolak server (409) dan tombol konfirmasi dinonaktifkan. Check in ganda tetap dicegah secara atomik di PostgreSQL.
 
 ## Display TV (`/display`)
 

@@ -157,6 +157,7 @@ export async function refreshServerState() {
 
 export async function apiRequest(path, options = {}) {
   const session = loadAdminSession()
+  const hasExplicitAuth = Boolean(options.headers?.Authorization)
   const { response, body } = await fetchJson(`/api${path}`, {
     ...options,
     headers: {
@@ -166,7 +167,12 @@ export async function apiRequest(path, options = {}) {
     },
   })
   if (!response.ok) {
-    if (response.status === 401 && path !== '/admin/login' && path !== '/officers/login') {
+    if (
+      response.status === 401 &&
+      !hasExplicitAuth &&
+      path !== '/admin/login' &&
+      path !== '/officers/login'
+    ) {
       clearAdminSession()
       window.dispatchEvent(new CustomEvent(ADMIN_UNAUTHORIZED_EVENT))
     }

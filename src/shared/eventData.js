@@ -166,6 +166,55 @@ export async function requestCheckIn(registrationId, options = {}) {
   }
 }
 
+export async function requestScanCheckIn(code, session = null) {
+  const officer = session?.officer ?? null
+
+  if (!isServerMode()) {
+    const participant = findByNik(loadParticipants(), code)
+    if (!participant) return { ok: false, reason: 'not_found' }
+    const entry = getAttendanceEntry(loadAttendance(), participant.registrationId)
+    if (entry) return { ok: false, reason: 'used', entry, participant }
+    const attendance = markAttendance(participant.registrationId, {
+      gate: officer?.gate ?? null,
+      officerName: officer?.name ?? '',
+    })
+    return {
+      ok: true,
+      participant,
+      entry: getAttendanceEntry(attendance, participant.registrationId),
+      attendance,
+    }
+  }
+
+  try {
+    const data = await apiRequest('/checkin', {
+      method: 'POST',
+      headers: session?.token ? { Authorization: `Bearer ${session.token}` } : {},
+      body: JSON.stringify({ code }),
+    })
+    setServerState({ attendance: data.attendance })
+    dispatchSync(['attendance'])
+    return {
+      ok: true,
+      participant: data.participant,
+      entry: data.entry,
+      attendance: data.attendance,
+    }
+  } catch (error) {
+    if (error.status === 409) {
+      return {
+        ok: false,
+        reason: 'used',
+        entry: error.body?.entry,
+        participant: error.body?.participant,
+      }
+    }
+    if (error.status === 404) return { ok: false, reason: 'not_found' }
+    if (error.status === 401) return { ok: false, reason: 'unauthorized' }
+    return { ok: false, reason: 'error', message: error.message }
+  }
+}
+
 export async function requestUndoCheckIn(registrationId) {
   if (!isServerMode()) {
     return { ok: true, attendance: unmarkAttendance(registrationId) }

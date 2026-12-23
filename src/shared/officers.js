@@ -67,15 +67,32 @@ export function authenticateOfficer(username, password) {
 }
 
 export async function requestOfficerLogin(username, password) {
-  if (!isServerMode()) return authenticateOfficer(username, password)
+  if (!isServerMode()) {
+    const officer = authenticateOfficer(username, password)
+    return officer ? { officer, token: null } : null
+  }
   try {
     const data = await apiRequest('/officers/login', {
       method: 'POST',
       body: JSON.stringify({ username, password }),
     })
-    return data?.officer ?? null
+    if (!data?.officer) return null
+    return { officer: data.officer, token: data.token ?? null }
   } catch {
     return null
+  }
+}
+
+export async function requestOfficerLogout() {
+  if (!isServerMode()) return
+  const session = loadScanSession()
+  try {
+    await apiRequest('/officers/session', {
+      method: 'DELETE',
+      headers: session?.token ? { Authorization: `Bearer ${session.token}` } : {},
+    })
+  } catch {
+    // Session may already be expired.
   }
 }
 
@@ -120,13 +137,23 @@ export async function requestDeleteOfficer(id) {
 }
 
 export function loadScanSession() {
+  if (isServerMode()) {
+    const stored = readJson(SCAN_SESSION_KEY, null)
+    if (!stored?.token || !stored?.officer) return null
+    return stored
+  }
   const id = readJson(SCAN_SESSION_KEY, '')
   if (!id) return null
-  return loadOfficers().find((officer) => officer.id === id) ?? null
+  const officer = loadOfficers().find((item) => item.id === id) ?? null
+  return officer ? { officer, token: null } : null
 }
 
-export function saveScanSession(id) {
-  writeJson(SCAN_SESSION_KEY, id)
+export function saveScanSession(session) {
+  if (isServerMode()) {
+    writeJson(SCAN_SESSION_KEY, session)
+    return
+  }
+  writeJson(SCAN_SESSION_KEY, session.officer.id)
 }
 
 export function clearScanSession() {
