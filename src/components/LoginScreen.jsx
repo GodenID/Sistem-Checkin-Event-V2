@@ -37,14 +37,6 @@ export default function LoginScreen({ participants, onLogin }) {
     window.setTimeout(() => onLogin(participant), 180)
   }
 
-  function fillDemo(value) {
-    setNik(value)
-    setError('')
-    inputRef.current?.focus()
-  }
-
-  const examples = participants.slice(0, 3)
-
   return (
     <main className="login-page">
       <div className="login-container">
@@ -104,32 +96,6 @@ export default function LoginScreen({ participants, onLogin }) {
             {!isSubmitting && <IconArrowRight size={18} />}
           </button>
         </form>
-
-        {examples.length > 0 && (
-          <section className="demo-section" aria-labelledby="demo-heading">
-            <div className="demo-heading" id="demo-heading">
-              <span>Contoh NIK terdaftar</span>
-              <span className="demo-heading-note">Ketuk untuk mengisi</span>
-            </div>
-            <div className="demo-list">
-              {examples.map((item) => (
-                <button
-                  key={item.registrationId}
-                  type="button"
-                  className={`demo-row ${normalizeText(nik) === item.nik ? 'demo-row--active' : ''}`}
-                  onClick={() => fillDemo(item.nik)}
-                >
-                  <span className="demo-row-info">
-                    <span className="demo-row-name">{item.name}</span>
-                    <span className="demo-row-meta">{item.registrationId}</span>
-                  </span>
-                  <span className="demo-row-nik tabular">{item.nik}</span>
-                </button>
-              ))}
-            </div>
-          </section>
-        )}
-
       </div>
     </main>
   )
