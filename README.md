@@ -86,10 +86,10 @@ Hasil build menghasilkan entri terpisah: `index.html`, `admin/index.html`, `scan
 ## Halaman Admin (`/admin`)
 
 - **Login admin**: panel `/admin` meminta username & password admin (dibuat dari env `ADMIN_USERNAME` / `ADMIN_PASSWORD` saat server pertama kali jalan).
-- **Peserta (tabel tracking)**: daftar lengkap No, Registration ID, Nama Karyawan, NIK, Total Keluarga, Divisi, QR Token, Status, **Jam Check In**, Gate/Petugas, dan aksi (lihat QR + cetak, check in / batalkan, hapus). Peserta juga bisa ditambahkan langsung lewat form di panel admin tanpa file Excel. Dilengkapi pencarian, filter status, filter gate, muat ulang, ekspor Excel, dan reset data contoh.
+- **Peserta (tabel tracking)**: daftar lengkap No, Registration ID, Nama Karyawan, NIK, Total Keluarga, Department, QR Token, Status, **Jam Check In**, Gate/Petugas, dan aksi (lihat QR + cetak, check in / batalkan, hapus). Peserta bisa ditambahkan langsung satu per satu **atau banyak sekaligus (bulk)** tanpa file Excel. Dilengkapi pencarian, filter status, filter gate, muat ulang, ekspor Excel, dan reset data contoh.
 - **Ekspor Excel**: mengikuti filter yang aktif (pencarian/status/gate), menghasilkan `.xlsx` dengan **filter otomatis aktif** di baris header, sheet **Peserta** dan **Ringkasan** (tanggal ekspor, filter, total hadir, persentase, rekap per gate).
 - **Impor Data**: unggah `.xls` / `.xlsx` / `.csv`, pratinjau baris valid & ditolak (validasi duplikat), pilih **Ganti seluruh data** atau **Tambah ke data saat ini**, lalu simpan.
-- **Template Import**: tombol **Unduh Template .xls** menghasilkan file Excel dengan kolom `Registration ID`, `Nama Karyawan`, `NIK`, `Total Keluarga`, `QR Token`, `Divisi` plus lembar petunjuk. Registration ID baru otomatis berlanjut dari `FD27-...`.
+- **Template Import**: tombol **Unduh Template .xls** menghasilkan file Excel dengan kolom `Registration ID`, `Nama Karyawan`, `NIK`, `Total Keluarga`, `QR Token`, `Department` plus lembar petunjuk. Registration ID baru otomatis berlanjut dari `FD27-...`.
 - **QR Token**: sambungkan QR yang sudah dibuat sebelumnya ke peserta lewat import `.xls` (`QR Token` + `NIK` / `Registration ID`) atau input satu per satu.
 - **Petugas**: tambah/ubah/hapus akun petugas (nama, username, password, gate 1–6). Contoh bawaan: `andi` / `andi123` (Gate 6) dan `siti` / `siti123` (Gate 1).
 - **Display**: atur pemetaan gate per TV, durasi sambutan, tema background, suara, dan volume; tersedia tombol buka TV dan mode kiosk.

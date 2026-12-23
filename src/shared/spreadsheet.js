@@ -110,7 +110,7 @@ export function downloadParticipantTemplate() {
     {
       name: 'Peserta',
       rows: [
-        ['Registration ID', 'Nama Karyawan', 'NIK', 'Total Keluarga', 'QR Token', 'Divisi'],
+        ['Registration ID', 'Nama Karyawan', 'NIK', 'Total Keluarga', 'QR Token', 'Department'],
         ['FD27-00001', 'Raka Pratama', '1024', 3, 'F443266493DC43F383569B3A2B7A77FB', 'Operasional'],
         ['FD27-00002', 'Nadia Kusuma', '20230001', 2, '', 'Teknologi Informasi'],
       ],
@@ -126,7 +126,7 @@ export function downloadParticipantTemplate() {
         ['Registration ID opsional; jika kosong akan dibuat otomatis (FD27-00001, FD27-00002, ...).'],
         ['QR Token opsional; isi dengan isi QR yang sudah dibuat sebelumnya (contoh: F443266493DC43F383569B3A2B7A77FB). Jika kosong, token otomatis dibuat.'],
         ['Total Keluarga opsional: jumlah anggota keluarga termasuk karyawan itu sendiri. Jika kosong, default 1.'],
-        ['Divisi opsional.'],
+        ['Department opsional (kolom "Divisi" lama tetap diterima).'],
         ['Baris duplikat berdasarkan NIK, Registration ID, atau QR Token akan ditandai dan dilewati.'],
         ['Simpan file dengan format .xls, .xlsx, atau .csv.'],
       ],
@@ -167,7 +167,7 @@ export function downloadParticipantExport(participants, attendance, options = {}
   const rows = [
     [
       'Registration ID', 'Nama Karyawan', 'NIK', 'Total Keluarga',
-      'QR Token', 'Divisi', 'Status', 'Jam Check In', 'Gate', 'Petugas',
+      'QR Token', 'Department', 'Status', 'Jam Check In', 'Gate', 'Petugas',
     ],
     ...participants.map((item) => {
       const entry = getAttendanceEntry(attendance, item.registrationId)

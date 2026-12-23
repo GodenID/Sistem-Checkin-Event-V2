@@ -46,7 +46,7 @@ export default function PassScreen({ participant, attendanceEntry, onLogout }) {
           <p className="event-name">{EVENT_NAME}</p>
           <p className="eyebrow">Tiket Peserta Event</p>
           <h1 className="page-title">{participant.name}</h1>
-          <p className="page-subtitle">Divisi : {participant.division || '-'}</p>
+          <p className="page-subtitle">Department : {participant.division || '-'}</p>
         </div>
 
         <section className="pass-card" aria-label="Kartu check in peserta">

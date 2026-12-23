@@ -19,6 +19,53 @@ const EMPTY_FORM = {
   qrToken: '',
 }
 
+function parseBulkRows(text, participants) {
+  const rows = []
+  const working = [...participants]
+  const usedNik = new Set(participants.map((item) => item.nik.toLowerCase()))
+  const usedTokens = new Set(
+    participants.map((item) => (item.qrToken ?? '').toLowerCase()).filter(Boolean),
+  )
+
+  String(text ?? '')
+    .split(/\r?\n/)
+    .forEach((line, index) => {
+      const raw = line.trim()
+      if (!raw || raw.startsWith('#')) return
+
+      const parts = raw.split(/\s*\|\s*|\t/).map((part) => part.trim())
+      if (index === 0 && /^nama/i.test(parts[0] ?? '') && /^nik/i.test(parts[1] ?? '')) return
+
+      const [name = '', nik = '', familyRaw = '', department = '', tokenInput = ''] = parts
+      const familyTotal = Math.max(1, Number.parseInt(familyRaw, 10) || 1)
+
+      let message = ''
+      if (!name) message = 'Nama kosong'
+      else if (!nik) message = 'NIK kosong'
+      else if (usedNik.has(nik.toLowerCase())) message = 'NIK duplikat'
+      else if (tokenInput && usedTokens.has(tokenInput.toLowerCase())) message = 'QR Token duplikat'
+
+      const registrationId = nextRegistrationId(working)
+      const qrToken = tokenInput || nextQrToken(working, registrationId)
+      const data = { registrationId, name, nik, familyTotal, division: department, qrToken }
+
+      if (!message) {
+        usedNik.add(nik.toLowerCase())
+        usedTokens.add(qrToken.toLowerCase())
+        working.push(data)
+      }
+
+      rows.push({
+        lineNumber: index + 1,
+        status: message ? 'error' : 'valid',
+        message,
+        data,
+      })
+    })
+
+  return rows
+}
+
 export default function ParticipantsPanel({
   participants,
   attendance,
@@ -36,9 +83,14 @@ export default function ParticipantsPanel({
   const [gate, setGate] = useState('all')
   const [confirmReset, setConfirmReset] = useState(false)
   const [showForm, setShowForm] = useState(false)
+  const [formMode, setFormMode] = useState('single')
   const [form, setForm] = useState(EMPTY_FORM)
   const [formError, setFormError] = useState('')
+  const [bulkText, setBulkText] = useState('')
   const [confirmDeleteId, setConfirmDeleteId] = useState(null)
+
+  const bulkRows = useMemo(() => parseBulkRows(bulkText, participants), [bulkText, participants])
+  const bulkValid = bulkRows.filter((row) => row.status === 'valid')
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase()
@@ -110,6 +162,23 @@ export default function ParticipantsPanel({
     setShowForm(false)
   }
 
+  function handleBulkSubmit(event) {
+    event.preventDefault()
+    if (bulkValid.length === 0) return
+    onSaveParticipants([...participants, ...bulkValid.map((row) => row.data)], 'sync')
+    setBulkText('')
+    setFormMode('single')
+    setShowForm(false)
+  }
+
+  function handleCloseForm() {
+    setShowForm(false)
+    setForm(EMPTY_FORM)
+    setBulkText('')
+    setFormMode('single')
+    setFormError('')
+  }
+
   return (
     <div>
       <div className="panel-toolbar">
@@ -152,11 +221,32 @@ export default function ParticipantsPanel({
       </div>
 
       {showForm && (
-        <form className="manual-form-card" onSubmit={handleAddSubmit}>
+        <form
+          className="manual-form-card"
+          onSubmit={formMode === 'single' ? handleAddSubmit : handleBulkSubmit}
+        >
           <div className="manual-form-head">
             <h3>Tambah Peserta Langsung</h3>
             <span className="muted">Tanpa file Excel</span>
           </div>
+          <div className="mode-switch" role="tablist" aria-label="Mode tambah peserta">
+            <button
+              type="button"
+              className={formMode === 'single' ? 'is-active' : ''}
+              onClick={() => setFormMode('single')}
+            >
+              Satu Peserta
+            </button>
+            <button
+              type="button"
+              className={formMode === 'bulk' ? 'is-active' : ''}
+              onClick={() => setFormMode('bulk')}
+            >
+              Banyak Sekaligus
+            </button>
+          </div>
+          {formMode === 'single' ? (
+          <>
           <div className="manual-form-grid">
             <div>
               <label className="field-label" htmlFor="add-registration">Registration ID</label>
@@ -204,7 +294,7 @@ export default function ParticipantsPanel({
               />
             </div>
             <div>
-              <label className="field-label" htmlFor="add-division">Divisi</label>
+              <label className="field-label" htmlFor="add-division">Department</label>
               <input
                 id="add-division"
                 className="text-input text-input--block"
@@ -232,13 +322,86 @@ export default function ParticipantsPanel({
               <span>{formError}</span>
             </div>
           )}
+          </>
+          ) : (
+          <>
+            <div>
+              <label className="field-label" htmlFor="bulk-input">Data Peserta</label>
+              <textarea
+                id="bulk-input"
+                className="text-input text-input--block bulk-textarea"
+                rows={6}
+                value={bulkText}
+                onChange={(event) => setBulkText(event.target.value)}
+                placeholder={'Nama Karyawan | NIK | Total Keluarga | Department\nRaka Pratama | 1024 | 3 | Operasional\nNadia Kusuma | 20230001 | 2 | Teknologi Informasi'}
+              />
+              <p className="format-hint">
+                Satu baris = satu peserta. Format:{' '}
+                <strong>Nama | NIK | Total Keluarga | Department | QR Token</strong>. Total Keluarga,
+                Department, dan QR Token opsional. Pemisah bisa <code>|</code> atau Tab.
+              </p>
+            </div>
+
+            {bulkRows.length > 0 && (
+              <div className="bulk-preview">
+                <div className="preview-badges">
+                  <span className="table-badge table-badge--done">{bulkValid.length} siap</span>
+                  {bulkRows.length - bulkValid.length > 0 && (
+                    <span className="table-badge table-badge--error">
+                      {bulkRows.length - bulkValid.length} ditolak
+                    </span>
+                  )}
+                </div>
+                <div className="table-scroll">
+                  <table className="data-table data-table--narrow">
+                    <thead>
+                      <tr>
+                        <th>Baris</th>
+                        <th>Nama</th>
+                        <th>NIK</th>
+                        <th>Total Keluarga</th>
+                        <th>Department</th>
+                        <th>Hasil</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {bulkRows.map((row) => (
+                        <tr key={row.lineNumber} className={row.status === 'error' ? 'row--error' : ''}>
+                          <td className="muted tabular">{row.lineNumber}</td>
+                          <td className="strong">{row.data.name || '—'}</td>
+                          <td className="tabular">{row.data.nik || '—'}</td>
+                          <td className="tabular">{row.data.familyTotal}</td>
+                          <td>{row.data.division || '—'}</td>
+                          <td>
+                            {row.status === 'valid' ? (
+                              <span className="table-badge table-badge--done">Siap</span>
+                            ) : (
+                              <span className="table-badge table-badge--error">{row.message}</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+          </>
+          )}
+
           <div className="manual-form-actions">
-            <button type="submit" className="btn btn--primary btn--sm">Simpan Peserta</button>
-            <button
-              type="button"
-              className="btn btn--outline btn--sm"
-              onClick={() => { setShowForm(false); setForm(EMPTY_FORM); setFormError('') }}
-            >
+            {formMode === 'single' ? (
+              <button type="submit" className="btn btn--primary btn--sm">Simpan Peserta</button>
+            ) : (
+              <button
+                type="submit"
+                className="btn btn--primary btn--sm"
+                disabled={bulkValid.length === 0}
+              >
+                Simpan {bulkValid.length} Peserta
+              </button>
+            )}
+            <button type="button" className="btn btn--outline btn--sm" onClick={handleCloseForm}>
               Batal
             </button>
           </div>
@@ -291,7 +454,7 @@ export default function ParticipantsPanel({
                 <th>Nama Karyawan</th>
                 <th>NIK</th>
                 <th>Total Keluarga</th>
-                <th>Divisi</th>
+                <th>Department</th>
                 <th>QR Token</th>
                 <th>Status</th>
                 <th>Jam Check In</th>
@@ -310,7 +473,7 @@ export default function ParticipantsPanel({
                     <td className="strong">{item.name}</td>
                     <td className="tabular">{item.nik}</td>
                     <td className="tabular">{item.familyTotal ?? 1}</td>
-                    <td className="muted">{item.division || '—'}</td>
+                    <td>{item.division || '—'}</td>
                     <td className="mono">{item.qrToken || '—'}</td>
                     <td>
                       <span className={`table-badge ${checkedAt ? 'table-badge--done' : 'table-badge--pending'}`}>

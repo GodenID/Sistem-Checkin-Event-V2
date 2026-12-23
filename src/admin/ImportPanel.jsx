@@ -149,7 +149,7 @@ export default function ImportPanel({
 
       <div className="format-hints">
         <span><strong>Wajib:</strong> Nama Karyawan, NIK (bebas panjang digit)</span>
-        <span><strong>Opsional:</strong> Registration ID, Total Keluarga (default 1), QR Token, Divisi</span>
+        <span><strong>Opsional:</strong> Registration ID, Total Keluarga (default 1), QR Token, Department</span>
         <span>Registration ID &amp; QR Token dibuat otomatis jika dikosongkan.</span>
       </div>
 
@@ -233,7 +233,7 @@ export default function ImportPanel({
                   <th>NIK</th>
                   <th>Total Keluarga</th>
                   <th>QR Token</th>
-                  <th>Divisi</th>
+                  <th>Department</th>
                   <th>Hasil</th>
                 </tr>
               </thead>
@@ -246,7 +246,7 @@ export default function ImportPanel({
                     <td className="tabular">{item.data.nik || '—'}</td>
                     <td className="tabular">{item.data.familyTotal ?? 1}</td>
                     <td className="mono">{item.data.qrToken || '—'}</td>
-                    <td className="muted">{item.data.division || '—'}</td>
+                    <td>{item.data.division || '—'}</td>
                     <td>
                       {item.status === 'valid' ? (
                         <span className="table-badge table-badge--done"><IconCheck size={13} /> Siap</span>

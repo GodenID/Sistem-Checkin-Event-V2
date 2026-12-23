@@ -90,7 +90,7 @@ export default function VerifyPanel({
           <dl className="verify-detail">
             <div><dt>Registration ID</dt><dd className="tabular">{match.registrationId}</dd></div>
             <div><dt>NIK</dt><dd className="tabular">{match.nik}</dd></div>
-            <div><dt>Divisi</dt><dd>{match.division || '—'}</dd></div>
+            <div><dt>Department</dt><dd>{match.division || '—'}</dd></div>
             <div><dt>QR Token</dt><dd className="mono">{match.qrToken || 'Tidak tertaut'}</dd></div>
           </dl>
 
