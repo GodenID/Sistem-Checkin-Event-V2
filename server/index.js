@@ -48,7 +48,7 @@ app.use(express.static(distDir, { index: false, extensions: [] }))
 
 const pageRoutes = {
   '/': 'index.html',
-  '/admin': 'admin/index.html',
+  '/backdoor': 'backdoor/index.html',
   '/scan': 'scan/index.html',
   '/display': 'display/index.html',
   '/404': '404.html',

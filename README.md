@@ -1,6 +1,6 @@
 # ULI - Family Gathering 2027
 
-Aplikasi React (Vite) untuk **check in event ULI - Family Gathering 2027** berbasis Nomor Induk Karyawan (NIK), dengan tiket **QR Code** yang dapat dipindai dan **halaman admin terpisah** di `/admin` (bukan SPA route).
+Aplikasi React (Vite) untuk **check in event ULI - Family Gathering 2027** berbasis Nomor Induk Karyawan (NIK), dengan tiket **QR Code** yang dapat dipindai dan **halaman admin terpisah** di `/backdoor` (bukan SPA route).
 
 ## Menjalankan
 
@@ -10,7 +10,7 @@ npm run dev
 ```
 
 - Halaman peserta: `http://localhost:5173/`
-- Halaman admin: `http://localhost:5173/admin`
+- Halaman admin: `http://localhost:5173/backdoor`
 - Halaman scan petugas: `http://localhost:5173/scan`
 - Display TV: `http://localhost:5173/display?tv=1` (TV 2: `?tv=2`, TV 3: `?tv=3`)
 
@@ -58,7 +58,7 @@ Untuk mengakses kamera HP petugas, aplikasi perlu dibuka lewat **HTTPS** (bukan 
 
 Skrip `scripts/deploy-coolify.mjs` tetap tersedia sebagai alternatif deploy tanpa Git.
 
-Hasil build menghasilkan entri terpisah: `index.html`, `admin/index.html`, `scan/index.html`, `display/index.html`, dan `404.html`. Contoh konfigurasi Nginx untuk VPS ada di `deploy/nginx.conf.example`.
+Hasil build menghasilkan entri terpisah: `index.html`, `backdoor/index.html`, `scan/index.html`, `display/index.html`, dan `404.html`. Contoh konfigurasi Nginx untuk VPS ada di `deploy/nginx.conf.example`.
 
 ## Alur Peserta (`/`)
 
@@ -70,7 +70,7 @@ Hasil build menghasilkan entri terpisah: `index.html`, `admin/index.html`, `scan
    - **Total Keluarga** (jumlah orang termasuk karyawan tersebut)
    - **QR Code** besar di bawahnya yang bisa dipindai (isi token hanya dikelola di panel admin, tidak ditampilkan ke peserta)
 3. QR Code dapat **diketuk untuk diperbesar** dan **diunduh sebagai PNG**. Setelah check in, QR diberi watermark **SUDAH TERPAKAI** (termasuk pada hasil unduhan) dan tidak dapat dipakai lagi.
-4. Status check in mengikuti catatan dari admin (tersinkron otomatis antar tab di browser yang sama). Panel admin diakses manual melalui `/admin`.
+4. Status check in mengikuti catatan dari admin (tersinkron otomatis antar tab di browser yang sama). Panel admin diakses manual melalui `/backdoor`.
 
 ### Data contoh bawaan (15 peserta)
 
@@ -83,9 +83,9 @@ Hasil build menghasilkan entri terpisah: `index.html`, `admin/index.html`, `scan
 
 `FD27-00001` memakai token contoh `F443266493DC43F383569B3A2B7A77FB`; peserta lain memakai token hex 32 karakter yang unik.
 
-## Halaman Admin (`/admin`)
+## Halaman Admin (`/backdoor`)
 
-- **Login admin**: panel `/admin` meminta username & password admin (dibuat dari env `ADMIN_USERNAME` / `ADMIN_PASSWORD` saat server pertama kali jalan).
+- **Login admin**: panel `/backdoor` meminta username & password admin (dibuat dari env `ADMIN_USERNAME` / `ADMIN_PASSWORD` saat server pertama kali jalan).
 - **Peserta (tabel tracking)**: daftar lengkap No, Registration ID, Nama Karyawan, NIK, Total Keluarga, Department, QR Token, Status, **Jam Check In**, Gate/Petugas, dan aksi (lihat QR + cetak, check in / batalkan, hapus). Peserta bisa ditambahkan langsung satu per satu **atau banyak sekaligus (bulk)** tanpa file Excel. Dilengkapi pencarian, filter status, filter gate, muat ulang, ekspor Excel, dan reset data contoh.
 - **Ekspor Excel**: mengikuti filter yang aktif (pencarian/status/gate), menghasilkan `.xlsx` dengan **filter otomatis aktif** di baris header, sheet **Peserta** dan **Ringkasan** (tanggal ekspor, filter, total hadir, persentase, rekap per gate).
 - **Impor Data**: unggah `.xls` / `.xlsx` / `.csv`, pratinjau baris valid & ditolak (validasi duplikat), pilih **Ganti seluruh data** atau **Tambah ke data saat ini**, lalu simpan.

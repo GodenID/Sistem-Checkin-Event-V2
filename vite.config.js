@@ -3,7 +3,7 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
 const STATIC_PAGES = {
-  '/admin': '/admin/index.html',
+  '/backdoor': '/backdoor/index.html',
   '/scan': '/scan/index.html',
   '/display': '/display/index.html',
   '/404': '/404.html',
@@ -41,7 +41,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: resolve(import.meta.dirname, 'index.html'),
-        admin: resolve(import.meta.dirname, 'admin/index.html'),
+        backdoor: resolve(import.meta.dirname, 'backdoor/index.html'),
         scan: resolve(import.meta.dirname, 'scan/index.html'),
         display: resolve(import.meta.dirname, 'display/index.html'),
         notFound: resolve(import.meta.dirname, '404.html'),

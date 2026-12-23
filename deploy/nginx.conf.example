@@ -13,8 +13,8 @@ server {
         try_files /index.html =404;
     }
 
-    # Halaman terpisah (multi-page, bukan SPA): /admin /scan /display
-    location ~ ^/(admin|scan|display)/?$ {
+    # Halaman terpisah (multi-page, bukan SPA): /backdoor /scan /display
+    location ~ ^/(backdoor|scan|display)/?$ {
         try_files /$1/index.html =404;
     }
 
@@ -45,7 +45,7 @@ server {
 #
 # checkin.example.com {
 #     root * /var/www/checkin/dist
-#     @pages path /admin /scan /display
+#     @pages path /backdoor /scan /display
 #     rewrite @pages {path}/index.html
 #     try_files {path} {path}/ /404.html
 #     file_server

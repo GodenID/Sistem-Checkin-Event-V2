@@ -101,7 +101,7 @@ function OfficerLogin({ onLogin }) {
           </button>
         </form>
 
-        <p className="scan-footnote">Dikelola oleh admin melalui panel /admin.</p>
+        <p className="scan-footnote">Dikelola oleh admin melalui panel /backdoor.</p>
       </div>
     </main>
   )
