@@ -2,8 +2,8 @@ import * as XLSXModule from 'xlsx-js-style'
 
 // xlsx-js-style ships a UMD bundle; support both interop shapes.
 const XLSX = XLSXModule.default ?? XLSXModule
-import { getAttendanceEntry } from './eventData'
-import { EVENT_NAME } from './eventInfo'
+import { getAttendanceEntry } from './eventData.js'
+import { EVENT_NAME } from './eventInfo.js'
 
 const HEADER_ALIASES = {
   registrationId: ['registrationid', 'regid', 'noreg', 'kodepeserta', 'idpeserta', 'id'],
