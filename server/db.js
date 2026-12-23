@@ -133,11 +133,14 @@ export async function resetDemoParticipants() {
 export async function initDb() {
   await pool.query(SCHEMA)
 
-  const participants = await pool.query('SELECT COUNT(*)::int AS count FROM participants')
-  if (participants.rows[0].count === 0) await seedParticipants()
+  // Data contoh hanya diisi bila diminta eksplisit (SEED_DEMO=true).
+  if (process.env.SEED_DEMO === 'true') {
+    const participants = await pool.query('SELECT COUNT(*)::int AS count FROM participants')
+    if (participants.rows[0].count === 0) await seedParticipants()
 
-  const officers = await pool.query('SELECT COUNT(*)::int AS count FROM officers')
-  if (officers.rows[0].count === 0) await seedOfficers()
+    const officers = await pool.query('SELECT COUNT(*)::int AS count FROM officers')
+    if (officers.rows[0].count === 0) await seedOfficers()
+  }
 
   const displaySettings = await pool.query(
     "SELECT 1 FROM app_settings WHERE key = 'display'",

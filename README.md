@@ -44,6 +44,8 @@ Untuk development: jalankan `npm run server` di satu terminal dan `npm run dev` 
 
 Tabel dibuat otomatis saat server pertama kali jalan: `participants`, `attendance`, `officers`, `app_settings`.
 
+Data contoh tidak diisi otomatis di database. Untuk mengisinya saat development, jalankan server dengan `SEED_DEMO=true` (atau gunakan tombol **Reset ke data contoh** di admin).
+
 ## Deploy ke Coolify
 
 - Source aplikasi: **https://github.com/GodenID/Sistem-Checkin-Event-V2** (branch `main`).
