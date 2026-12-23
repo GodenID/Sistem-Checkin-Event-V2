@@ -182,6 +182,34 @@ export async function requestUndoCheckIn(registrationId) {
   }
 }
 
+export async function requestDeleteParticipant(registrationId) {
+  if (!isServerMode()) {
+    const participants = loadParticipants().filter(
+      (item) => item.registrationId !== registrationId,
+    )
+    saveParticipants(participants)
+    const attendance = loadAttendance()
+    delete attendance[registrationId]
+    saveAttendance(attendance)
+    return { ok: true, participants, attendance }
+  }
+
+  try {
+    await apiRequest(`/participants/${encodeURIComponent(registrationId)}`, {
+      method: 'DELETE',
+    })
+    const participants = (getServerState().participants ?? []).filter(
+      (item) => item.registrationId !== registrationId,
+    )
+    const attendance = { ...(getServerState().attendance ?? {}) }
+    delete attendance[registrationId]
+    setServerState({ participants, attendance })
+    return { ok: true, participants, attendance }
+  } catch (error) {
+    return { ok: false, message: error.message }
+  }
+}
+
 export function getAttendanceEntry(attendance, registrationId) {
   const value = attendance?.[registrationId]
   if (!value) return null

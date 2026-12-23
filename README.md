@@ -37,6 +37,8 @@ Menjalankan backend:
 $env:DATABASE_URL="postgres://user:password@host:5432/gateon"
 $env:PORT="3000"
 $env:APP_TIMEZONE="Asia/Jakarta"
+$env:ADMIN_USERNAME="goden"
+$env:ADMIN_PASSWORD="password-kuat-anda"
 npm start
 ```
 
@@ -83,7 +85,8 @@ Hasil build menghasilkan entri terpisah: `index.html`, `admin/index.html`, `scan
 
 ## Halaman Admin (`/admin`)
 
-- **Peserta (tabel tracking)**: daftar lengkap No, Registration ID, Nama Karyawan, NIK, Total Keluarga, Divisi, QR Token, Status, **Jam Check In**, Gate/Petugas, dan aksi (lihat QR + cetak, check in / batalkan). Dilengkapi pencarian, filter status, filter gate, muat ulang, ekspor Excel, dan reset data contoh.
+- **Login admin**: panel `/admin` meminta username & password admin (dibuat dari env `ADMIN_USERNAME` / `ADMIN_PASSWORD` saat server pertama kali jalan).
+- **Peserta (tabel tracking)**: daftar lengkap No, Registration ID, Nama Karyawan, NIK, Total Keluarga, Divisi, QR Token, Status, **Jam Check In**, Gate/Petugas, dan aksi (lihat QR + cetak, check in / batalkan, hapus). Peserta juga bisa ditambahkan langsung lewat form di panel admin tanpa file Excel. Dilengkapi pencarian, filter status, filter gate, muat ulang, ekspor Excel, dan reset data contoh.
 - **Ekspor Excel**: mengikuti filter yang aktif (pencarian/status/gate), menghasilkan `.xlsx` dengan **filter otomatis aktif** di baris header, sheet **Peserta** dan **Ringkasan** (tanggal ekspor, filter, total hadir, persentase, rekap per gate).
 - **Impor Data**: unggah `.xls` / `.xlsx` / `.csv`, pratinjau baris valid & ditolak (validasi duplikat), pilih **Ganti seluruh data** atau **Tambah ke data saat ini**, lalu simpan.
 - **Template Import**: tombol **Unduh Template .xls** menghasilkan file Excel dengan kolom `Registration ID`, `Nama Karyawan`, `NIK`, `Total Keluarga`, `QR Token`, `Divisi` plus lembar petunjuk. Registration ID baru otomatis berlanjut dari `FD27-...`.

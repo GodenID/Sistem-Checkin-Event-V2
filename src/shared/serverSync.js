@@ -5,6 +5,36 @@ let socket = null
 let reconnectTimer = 0
 
 export const SYNC_EVENT = 'gateon:sync'
+export const ADMIN_UNAUTHORIZED_EVENT = 'gateon:admin-unauthorized'
+
+const ADMIN_SESSION_KEY = 'gateon_admin_session_v1'
+
+export function loadAdminSession() {
+  try {
+    const raw = localStorage.getItem(ADMIN_SESSION_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw)
+    return parsed?.token ? parsed : null
+  } catch {
+    return null
+  }
+}
+
+export function saveAdminSession(session) {
+  try {
+    localStorage.setItem(ADMIN_SESSION_KEY, JSON.stringify(session))
+  } catch {
+    // Ignore storage errors.
+  }
+}
+
+export function clearAdminSession() {
+  try {
+    localStorage.removeItem(ADMIN_SESSION_KEY)
+  } catch {
+    // Ignore storage errors.
+  }
+}
 
 export function isServerMode() {
   return mode === 'server'
@@ -126,11 +156,20 @@ export async function refreshServerState() {
 }
 
 export async function apiRequest(path, options = {}) {
+  const session = loadAdminSession()
   const { response, body } = await fetchJson(`/api${path}`, {
     ...options,
-    headers: { 'Content-Type': 'application/json', ...(options.headers ?? {}) },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(session?.token ? { Authorization: `Bearer ${session.token}` } : {}),
+      ...(options.headers ?? {}),
+    },
   })
   if (!response.ok) {
+    if (response.status === 401 && path !== '/admin/login' && path !== '/officers/login') {
+      clearAdminSession()
+      window.dispatchEvent(new CustomEvent(ADMIN_UNAUTHORIZED_EVENT))
+    }
     const error = new Error(body?.error ?? `Permintaan gagal (${response.status})`)
     error.status = response.status
     error.body = body

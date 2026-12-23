@@ -2,7 +2,7 @@ import pg from 'pg'
 import { DEMO_PARTICIPANTS } from '../src/shared/eventData.js'
 import { DEMO_OFFICERS } from '../src/shared/officers.js'
 import { createDefaultSettings } from '../src/shared/displaySettings.js'
-import { hashPassword } from './auth.js'
+import { createId, hashPassword } from './auth.js'
 
 const { Pool } = pg
 
@@ -41,6 +41,18 @@ const SCHEMA = `
   CREATE TABLE IF NOT EXISTS app_settings (
     key TEXT PRIMARY KEY,
     value JSONB NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS admin_users (
+    id TEXT PRIMARY KEY,
+    username TEXT UNIQUE NOT NULL,
+    password_hash TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS admin_sessions (
+    token TEXT PRIMARY KEY,
+    admin_id TEXT NOT NULL REFERENCES admin_users(id) ON DELETE CASCADE,
+    expires_at TIMESTAMPTZ NOT NULL
   );
 
   CREATE INDEX IF NOT EXISTS attendance_gate_idx ON attendance (gate);
@@ -140,6 +152,20 @@ export async function initDb() {
 
     const officers = await pool.query('SELECT COUNT(*)::int AS count FROM officers')
     if (officers.rows[0].count === 0) await seedOfficers()
+  }
+
+  if (process.env.ADMIN_USERNAME && process.env.ADMIN_PASSWORD) {
+    const admins = await pool.query('SELECT COUNT(*)::int AS count FROM admin_users')
+    if (admins.rows[0].count === 0) {
+      await pool.query(
+        'INSERT INTO admin_users (id, username, password_hash) VALUES ($1, $2, $3)',
+        [
+          createId('adm'),
+          process.env.ADMIN_USERNAME.trim(),
+          hashPassword(process.env.ADMIN_PASSWORD),
+        ],
+      )
+    }
   }
 
   const displaySettings = await pool.query(

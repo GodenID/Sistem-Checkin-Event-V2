@@ -12,15 +12,24 @@ import {
   loadAttendance,
   loadParticipants,
   requestCheckIn,
+  requestDeleteParticipant,
   requestUndoCheckIn,
   resetDemoData,
   saveAttendance,
   saveParticipants,
 } from '../shared/eventData'
 import { EVENT_NAME } from '../shared/eventInfo'
-import { SYNC_EVENT } from '../shared/serverSync'
+import {
+  ADMIN_UNAUTHORIZED_EVENT,
+  SYNC_EVENT,
+  apiRequest,
+  clearAdminSession,
+  isServerMode,
+  loadAdminSession,
+} from '../shared/serverSync'
 import { playChime } from '../shared/sound'
 import { downloadTokenTemplate, downloadParticipantTemplate } from '../shared/spreadsheet'
+import AdminLogin from './AdminLogin'
 import DisplayPanel from './DisplayPanel'
 import ImportPanel from './ImportPanel'
 import OfficersPanel from './OfficersPanel'
@@ -156,6 +165,17 @@ export default function AdminApp() {
   const [activeTab, setActiveTab] = useState('participants')
   const [codeParticipant, setCodeParticipant] = useState(null)
   const [toast, setToast] = useState(null)
+  const [adminSession, setAdminSession] = useState(() =>
+    isServerMode() ? loadAdminSession() : { username: 'Lokal', token: null },
+  )
+
+  useEffect(() => {
+    function handleUnauthorized() {
+      setAdminSession(null)
+    }
+    window.addEventListener(ADMIN_UNAUTHORIZED_EVENT, handleUnauthorized)
+    return () => window.removeEventListener(ADMIN_UNAUTHORIZED_EVENT, handleUnauthorized)
+  }, [])
 
   useEffect(() => {
     function refresh() {
@@ -226,6 +246,17 @@ export default function AdminApp() {
     notify(`Status check in ${participant.name} dibatalkan.`, 'warning')
   }
 
+  async function handleDeleteParticipant(participant) {
+    const result = await requestDeleteParticipant(participant.registrationId)
+    if (!result.ok) {
+      notify('Gagal menghapus peserta.', 'warning')
+      return
+    }
+    setParticipants(result.participants)
+    setAttendance(result.attendance)
+    notify(`${participant.name} dihapus.`, 'warning')
+  }
+
   function handleRefresh() {
     setParticipants(loadParticipants())
     setAttendance(loadAttendance())
@@ -240,6 +271,16 @@ export default function AdminApp() {
     notify('Data dikembalikan ke contoh awal.')
   }
 
+  async function handleAdminLogout() {
+    try {
+      await apiRequest('/admin/logout', { method: 'POST' })
+    } catch {
+      // Session may already be expired.
+    }
+    clearAdminSession()
+    setAdminSession(null)
+  }
+
   const stats = useMemo(() => {
     const checked = participants.filter((item) =>
       Boolean(getAttendanceEntry(attendance, item.registrationId)),
@@ -251,6 +292,10 @@ export default function AdminApp() {
       tokens: participants.filter((item) => Boolean(item.qrToken)).length,
     }
   }, [participants, attendance])
+
+  if (isServerMode() && !adminSession) {
+    return <AdminLogin onLogin={setAdminSession} />
+  }
 
   return (
     <div className="admin-shell">
@@ -267,6 +312,11 @@ export default function AdminApp() {
             <a className="header-link" href="/scan">Halaman Scan</a>
             <a className="header-link" href="/">Halaman Peserta</a>
             <ConnectionStatus />
+            {adminSession?.token && (
+              <button type="button" className="header-link header-link--button" onClick={handleAdminLogout}>
+                Keluar ({adminSession.username})
+              </button>
+            )}
           </div>
         </div>
       </header>
@@ -328,6 +378,8 @@ export default function AdminApp() {
               attendance={attendance}
               onCheckIn={handleCheckIn}
               onUndoCheckIn={handleUndoCheckIn}
+              onDeleteParticipant={handleDeleteParticipant}
+              onSaveParticipants={updateParticipants}
               onOpenCode={setCodeParticipant}
               onGoImport={() => setActiveTab('import')}
               onResetDemo={handleResetDemo}

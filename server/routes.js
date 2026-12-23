@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto'
 import { Router } from 'express'
 import { createId, hashPassword, verifyPassword } from './auth.js'
 import {
@@ -31,6 +32,72 @@ function currentTime() {
 export function createApiRouter({ broadcast }) {
   const router = Router()
 
+  async function requireAdmin(req, res, next) {
+    try {
+      const header = String(req.headers.authorization ?? '')
+      const token = header.startsWith('Bearer ') ? header.slice(7).trim() : ''
+      if (!token) return res.status(401).json({ error: 'Login admin diperlukan' })
+
+      const { rows } = await pool.query(
+        `SELECT s.token, u.username
+         FROM admin_sessions s
+         JOIN admin_users u ON u.id = s.admin_id
+         WHERE s.token = $1 AND s.expires_at > now()`,
+        [token],
+      )
+      if (rows.length === 0) {
+        return res.status(401).json({ error: 'Sesi admin tidak valid atau kedaluwarsa' })
+      }
+      req.admin = { username: rows[0].username, token }
+      next()
+    } catch (error) {
+      next(error)
+    }
+  }
+
+  router.post('/admin/login', async (req, res, next) => {
+    try {
+      const username = String(req.body?.username ?? '').trim()
+      const password = String(req.body?.password ?? '')
+      if (!username || !password) {
+        return res.status(400).json({ error: 'Username dan password admin wajib diisi' })
+      }
+
+      const { rows } = await pool.query(
+        'SELECT * FROM admin_users WHERE lower(username) = lower($1) LIMIT 1',
+        [username],
+      )
+      const admin = rows[0]
+      if (!admin || !verifyPassword(password, admin.password_hash)) {
+        return res.status(401).json({ error: 'Username atau password admin salah' })
+      }
+
+      await pool.query('DELETE FROM admin_sessions WHERE expires_at < now()')
+      const token = randomBytes(32).toString('hex')
+      const expiresAt = new Date(Date.now() + 12 * 60 * 60 * 1000)
+      await pool.query(
+        'INSERT INTO admin_sessions (token, admin_id, expires_at) VALUES ($1, $2, $3)',
+        [token, admin.id, expiresAt],
+      )
+      res.json({ token, admin: { username: admin.username } })
+    } catch (error) {
+      next(error)
+    }
+  })
+
+  router.get('/admin/me', requireAdmin, (req, res) => {
+    res.json({ admin: { username: req.admin.username } })
+  })
+
+  router.post('/admin/logout', requireAdmin, async (req, res, next) => {
+    try {
+      await pool.query('DELETE FROM admin_sessions WHERE token = $1', [req.admin.token])
+      res.json({ ok: true })
+    } catch (error) {
+      next(error)
+    }
+  })
+
   router.get('/state', async (req, res, next) => {
     try {
       const [participants, attendance, officers, settings] = await Promise.all([
@@ -59,7 +126,7 @@ export function createApiRouter({ broadcast }) {
     }
   })
 
-  router.put('/sound', async (req, res, next) => {
+  router.put('/sound', requireAdmin, async (req, res, next) => {
     try {
       const source = String(req.body?.source ?? '')
       const name = String(req.body?.name ?? '').slice(0, 200)
@@ -82,7 +149,7 @@ export function createApiRouter({ broadcast }) {
     }
   })
 
-  router.delete('/sound', async (req, res, next) => {
+  router.delete('/sound', requireAdmin, async (req, res, next) => {
     try {
       await pool.query("DELETE FROM app_settings WHERE key = 'sound'")
       broadcast(['sound'])
@@ -92,7 +159,7 @@ export function createApiRouter({ broadcast }) {
     }
   })
 
-  router.put('/participants', async (req, res, next) => {
+  router.put('/participants', requireAdmin, async (req, res, next) => {
     const participants = req.body?.participants
     const mode = req.body?.mode === 'append' ? 'append' : 'replace'
     if (!Array.isArray(participants)) {
@@ -144,6 +211,18 @@ export function createApiRouter({ broadcast }) {
     }
   })
 
+  router.delete('/participants/:registrationId', requireAdmin, async (req, res, next) => {
+    try {
+      await pool.query('DELETE FROM participants WHERE registration_id = $1', [
+        req.params.registrationId,
+      ])
+      broadcast(['participants', 'attendance'])
+      res.json({ ok: true })
+    } catch (error) {
+      next(error)
+    }
+  })
+
   router.put('/attendance/:registrationId', async (req, res, next) => {
     try {
       const registrationId = String(req.params.registrationId ?? '').trim()
@@ -184,7 +263,7 @@ export function createApiRouter({ broadcast }) {
     }
   })
 
-  router.delete('/attendance/:registrationId', async (req, res, next) => {
+  router.delete('/attendance/:registrationId', requireAdmin, async (req, res, next) => {
     try {
       const registrationId = String(req.params.registrationId ?? '').trim()
       await pool.query('DELETE FROM attendance WHERE registration_id = $1', [registrationId])
@@ -217,7 +296,7 @@ export function createApiRouter({ broadcast }) {
     }
   })
 
-  router.post('/officers', async (req, res, next) => {
+  router.post('/officers', requireAdmin, async (req, res, next) => {
     try {
       const id = String(req.body?.id ?? '').trim()
       const name = String(req.body?.name ?? '').trim()
@@ -257,7 +336,7 @@ export function createApiRouter({ broadcast }) {
     }
   })
 
-  router.delete('/officers/:id', async (req, res, next) => {
+  router.delete('/officers/:id', requireAdmin, async (req, res, next) => {
     try {
       await pool.query('DELETE FROM officers WHERE id = $1', [req.params.id])
       broadcast(['officers'])
@@ -282,7 +361,7 @@ export function createApiRouter({ broadcast }) {
     }
   })
 
-  router.post('/reset-demo', async (req, res, next) => {
+  router.post('/reset-demo', requireAdmin, async (req, res, next) => {
     try {
       await resetDemoParticipants()
       broadcast(['participants', 'attendance'])

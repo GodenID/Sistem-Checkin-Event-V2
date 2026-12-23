@@ -1,19 +1,31 @@
 import { useMemo, useState } from 'react'
 import {
+  IconAlert,
   IconDownload,
   IconQr,
   IconRefresh,
   IconSearch,
   IconUpload,
 } from '../components/Icons'
-import { getAttendanceEntry } from '../shared/eventData'
+import { getAttendanceEntry, nextQrToken, nextRegistrationId } from '../shared/eventData'
 import { downloadParticipantExport, downloadParticipantTemplate } from '../shared/spreadsheet'
+
+const EMPTY_FORM = {
+  registrationId: '',
+  name: '',
+  nik: '',
+  familyTotal: '1',
+  division: '',
+  qrToken: '',
+}
 
 export default function ParticipantsPanel({
   participants,
   attendance,
   onCheckIn,
   onUndoCheckIn,
+  onDeleteParticipant,
+  onSaveParticipants,
   onOpenCode,
   onGoImport,
   onResetDemo,
@@ -23,6 +35,10 @@ export default function ParticipantsPanel({
   const [status, setStatus] = useState('all')
   const [gate, setGate] = useState('all')
   const [confirmReset, setConfirmReset] = useState(false)
+  const [showForm, setShowForm] = useState(false)
+  const [form, setForm] = useState(EMPTY_FORM)
+  const [formError, setFormError] = useState('')
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null)
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase()
@@ -47,6 +63,53 @@ export default function ParticipantsPanel({
     return parts.length > 0 ? parts.join(' · ') : 'Semua peserta'
   }, [query, status, gate])
 
+  function handleFormChange(event) {
+    const { name, value } = event.target
+    setForm((current) => ({ ...current, [name]: value }))
+    if (formError) setFormError('')
+  }
+
+  function handleAddSubmit(event) {
+    event.preventDefault()
+    const name = form.name.trim()
+    const nik = form.nik.trim()
+    if (!name || !nik) {
+      setFormError('Nama Karyawan dan NIK wajib diisi.')
+      return
+    }
+
+    const registrationId = form.registrationId.trim() || nextRegistrationId(participants)
+    const qrToken = form.qrToken.trim() || nextQrToken(participants, registrationId)
+    const duplicate = participants.find(
+      (item) =>
+        item.registrationId.toLowerCase() === registrationId.toLowerCase() ||
+        item.nik.toLowerCase() === nik.toLowerCase() ||
+        (qrToken && item.qrToken && item.qrToken.toLowerCase() === qrToken.toLowerCase()),
+    )
+    if (duplicate) {
+      setFormError(`Data bentrok dengan ${duplicate.name} (${duplicate.registrationId}).`)
+      return
+    }
+
+    onSaveParticipants(
+      [
+        ...participants,
+        {
+          registrationId,
+          name,
+          nik,
+          division: form.division.trim(),
+          familyTotal: Math.max(1, Number.parseInt(form.familyTotal, 10) || 1),
+          qrToken,
+        },
+      ],
+      'sync',
+    )
+    setForm(EMPTY_FORM)
+    setFormError('')
+    setShowForm(false)
+  }
+
   return (
     <div>
       <div className="panel-toolbar">
@@ -55,6 +118,14 @@ export default function ParticipantsPanel({
           <span className="toolbar-count">{filtered.length} dari {participants.length} peserta</span>
         </div>
         <div className="toolbar-actions">
+          <button
+            type="button"
+            className="btn btn--primary btn--sm"
+            onClick={() => { setShowForm((value) => !value); setFormError('') }}
+            aria-expanded={showForm}
+          >
+            {showForm ? 'Tutup Form' : 'Tambah Peserta'}
+          </button>
           <button type="button" className="btn btn--outline btn--sm" onClick={onRefresh}>
             <IconRefresh size={16} />
             <span>Muat Ulang</span>
@@ -79,6 +150,100 @@ export default function ParticipantsPanel({
           </button>
         </div>
       </div>
+
+      {showForm && (
+        <form className="manual-form-card" onSubmit={handleAddSubmit}>
+          <div className="manual-form-head">
+            <h3>Tambah Peserta Langsung</h3>
+            <span className="muted">Tanpa file Excel</span>
+          </div>
+          <div className="manual-form-grid">
+            <div>
+              <label className="field-label" htmlFor="add-registration">Registration ID</label>
+              <input
+                id="add-registration"
+                className="text-input text-input--block"
+                name="registrationId"
+                value={form.registrationId}
+                onChange={handleFormChange}
+                placeholder={`Otomatis: ${nextRegistrationId(participants)}`}
+              />
+            </div>
+            <div>
+              <label className="field-label" htmlFor="add-name">Nama Karyawan</label>
+              <input
+                id="add-name"
+                className="text-input text-input--block"
+                name="name"
+                value={form.name}
+                onChange={handleFormChange}
+                placeholder="Nama peserta"
+              />
+            </div>
+            <div>
+              <label className="field-label" htmlFor="add-nik">NIK</label>
+              <input
+                id="add-nik"
+                className="text-input text-input--block"
+                name="nik"
+                value={form.nik}
+                onChange={handleFormChange}
+                placeholder="Nomor induk karyawan"
+              />
+            </div>
+            <div>
+              <label className="field-label" htmlFor="add-family">Total Keluarga</label>
+              <input
+                id="add-family"
+                className="text-input text-input--block"
+                type="number"
+                min="1"
+                name="familyTotal"
+                value={form.familyTotal}
+                onChange={handleFormChange}
+              />
+            </div>
+            <div>
+              <label className="field-label" htmlFor="add-division">Divisi</label>
+              <input
+                id="add-division"
+                className="text-input text-input--block"
+                name="division"
+                value={form.division}
+                onChange={handleFormChange}
+                placeholder="Opsional"
+              />
+            </div>
+            <div>
+              <label className="field-label" htmlFor="add-token">QR Token</label>
+              <input
+                id="add-token"
+                className="text-input text-input--block"
+                name="qrToken"
+                value={form.qrToken}
+                onChange={handleFormChange}
+                placeholder="Otomatis jika kosong"
+              />
+            </div>
+          </div>
+          {formError && (
+            <div className="alert alert--error" role="alert">
+              <IconAlert size={16} />
+              <span>{formError}</span>
+            </div>
+          )}
+          <div className="manual-form-actions">
+            <button type="submit" className="btn btn--primary btn--sm">Simpan Peserta</button>
+            <button
+              type="button"
+              className="btn btn--outline btn--sm"
+              onClick={() => { setShowForm(false); setForm(EMPTY_FORM); setFormError('') }}
+            >
+              Batal
+            </button>
+          </div>
+        </form>
+      )}
 
       <div className="filter-bar">
         <div className="input-wrap input-wrap--sm">
@@ -189,6 +354,35 @@ export default function ParticipantsPanel({
                             onClick={() => onCheckIn(item)}
                           >
                             Check In
+                          </button>
+                        )}
+                        {confirmDeleteId === item.registrationId ? (
+                          <>
+                            <button
+                              type="button"
+                              className="row-btn row-btn--danger"
+                              onClick={() => {
+                                onDeleteParticipant(item)
+                                setConfirmDeleteId(null)
+                              }}
+                            >
+                              Ya, Hapus
+                            </button>
+                            <button
+                              type="button"
+                              className="row-btn row-btn--muted"
+                              onClick={() => setConfirmDeleteId(null)}
+                            >
+                              Batal
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            className="row-btn row-btn--muted"
+                            onClick={() => setConfirmDeleteId(item.registrationId)}
+                          >
+                            Hapus
                           </button>
                         )}
                       </div>
