@@ -51,20 +51,12 @@ export default function CameraScanner({ onDecoded, onClose }) {
       }
     }
 
-    let lastScanAt = 0
-
-    function tick(timestamp = 0) {
+    function tick() {
       const video = videoRef.current
       const canvas = canvasRef.current
       if (decodedRef.current) return
 
-      if (
-        video &&
-        canvas &&
-        video.readyState === video.HAVE_ENOUGH_DATA &&
-        timestamp - lastScanAt >= 120
-      ) {
-        lastScanAt = timestamp
+      if (video && canvas && video.readyState === video.HAVE_ENOUGH_DATA) {
         const maxWidth = 960
         const scale = Math.min(1, maxWidth / (video.videoWidth || maxWidth))
         const width = Math.round((video.videoWidth || maxWidth) * scale)
