@@ -18,9 +18,11 @@ function parseRows(rows, mode, participants) {
 
   const { columns, headerRowIndex } = detected
   const base = mode === 'append' ? [...participants] : []
-  const seenNik = new Set(base.map((item) => item.nik.toLowerCase()))
-  const seenReg = new Set(base.map((item) => item.registrationId.toUpperCase()))
-  const seenToken = new Set(base.map((item) => item.qrToken.toUpperCase()).filter(Boolean))
+  const seenNik = new Set(base.map((item) => String(item?.nik ?? '').toLowerCase()))
+  const seenReg = new Set(base.map((item) => String(item?.registrationId ?? '').toUpperCase()))
+  const seenToken = new Set(
+    base.map((item) => String(item?.qrToken ?? '').toUpperCase()).filter(Boolean),
+  )
   const working = [...base]
   const items = []
 

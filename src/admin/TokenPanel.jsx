@@ -34,12 +34,15 @@ function parseTokenRows(rows, participants) {
       message = 'QR Token wajib diisi'
     } else {
       target = nik
-        ? participants.find((item) => item.nik.toLowerCase() === nik.toLowerCase())
-        : participants.find((item) => item.registrationId.toLowerCase() === regId.toLowerCase())
+        ? participants.find((item) => String(item?.nik ?? '').toLowerCase() === nik.toLowerCase())
+        : participants.find(
+            (item) => String(item?.registrationId ?? '').toLowerCase() === regId.toLowerCase(),
+          )
       if (!target) message = 'Peserta tidak ditemukan'
       else {
         const owner = participants.find(
-          (item) => item.qrToken && item.qrToken.toLowerCase() === token.toLowerCase(),
+          (item) =>
+            item.qrToken && String(item.qrToken).toLowerCase() === token.toLowerCase(),
         )
         if (owner && owner.registrationId !== target.registrationId) {
           message = 'Token sudah dipakai peserta lain'
@@ -113,7 +116,7 @@ export default function TokenPanel({ participants, updateParticipants, notify })
     const token = normalizeText(manualToken)
     if (!token || !manualTarget) return
     const owner = participants.find(
-      (item) => item.qrToken && item.qrToken.toLowerCase() === token.toLowerCase(),
+      (item) => item.qrToken && String(item.qrToken).toLowerCase() === token.toLowerCase(),
     )
     if (owner && owner.registrationId !== manualTarget) {
       setError(`Token "${token}" sudah dipakai oleh ${owner.name}.`)

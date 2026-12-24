@@ -50,7 +50,9 @@ export default function OfficersPanel({ notify }) {
     }
 
     const duplicate = officers.find(
-      (item) => item.username.toLowerCase() === username.toLowerCase() && item.id !== editingId,
+      (item) =>
+        String(item.username ?? '').toLowerCase() === username.toLowerCase() &&
+        item.id !== editingId,
     )
     if (duplicate) {
       setError(`Username "${username}" sudah dipakai petugas lain.`)

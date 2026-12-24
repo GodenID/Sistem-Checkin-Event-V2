@@ -22,7 +22,9 @@ const EMPTY_FORM = {
 function parseBulkRows(text, participants) {
   const rows = []
   const working = [...participants]
-  const usedNik = new Set(participants.map((item) => item.nik.toLowerCase()))
+  const usedNik = new Set(
+    participants.map((item) => String(item?.nik ?? '').toLowerCase()),
+  )
   const usedTokens = new Set(
     participants.map((item) => (item.qrToken ?? '').toLowerCase()).filter(Boolean),
   )
@@ -102,7 +104,7 @@ export default function ParticipantsPanel({
       if (gate !== 'all' && Number(entry?.gate) !== Number(gate)) return false
       if (!needle) return true
       return [item.registrationId, item.name, item.nik, item.division, item.qrToken]
-        .some((value) => value.toLowerCase().includes(needle))
+        .some((value) => String(value ?? '').toLowerCase().includes(needle))
     })
   }, [participants, attendance, query, status, gate])
 
@@ -134,9 +136,11 @@ export default function ParticipantsPanel({
     const qrToken = form.qrToken.trim() || nextQrToken(participants, registrationId)
     const duplicate = participants.find(
       (item) =>
-        item.registrationId.toLowerCase() === registrationId.toLowerCase() ||
-        item.nik.toLowerCase() === nik.toLowerCase() ||
-        (qrToken && item.qrToken && item.qrToken.toLowerCase() === qrToken.toLowerCase()),
+        String(item.registrationId ?? '').toLowerCase() === registrationId.toLowerCase() ||
+        String(item.nik ?? '').toLowerCase() === nik.toLowerCase() ||
+        (qrToken &&
+          item.qrToken &&
+          String(item.qrToken).toLowerCase() === qrToken.toLowerCase()),
     )
     if (duplicate) {
       setFormError(`Data bentrok dengan ${duplicate.name} (${duplicate.registrationId}).`)

@@ -97,9 +97,9 @@ export function loadParticipants() {
       registrationId: normalizeText(item.registrationId),
       name: normalizeText(item.name),
       nik: normalizeText(item.nik),
-      division: normalizeText(item.division),
-      familyTotal: Math.max(1, Number.parseInt(item.familyTotal, 10) || 1),
-      qrToken: normalizeText(item.qrToken),
+      division: normalizeText(item?.division),
+      familyTotal: Math.max(1, Number.parseInt(item?.familyTotal, 10) || 1),
+      qrToken: normalizeText(item?.qrToken),
     }))
   }
   const seeded = DEMO_PARTICIPANTS.map((item) => ({ ...item }))
@@ -381,9 +381,11 @@ export function findByNik(participants, nik) {
   const target = normalizeText(nik).toLowerCase()
   if (!target) return null
   return (
-    participants.find((item) => item.nik.toLowerCase() === target) ??
-    participants.find((item) => item.registrationId.toLowerCase() === target) ??
-    participants.find((item) => item.qrToken && item.qrToken.toLowerCase() === target) ??
+    participants.find((item) => String(item?.nik ?? '').toLowerCase() === target) ??
+    participants.find((item) => String(item?.registrationId ?? '').toLowerCase() === target) ??
+    participants.find(
+      (item) => item?.qrToken && String(item.qrToken).toLowerCase() === target,
+    ) ??
     null
   )
 }
@@ -391,13 +393,20 @@ export function findByNik(participants, nik) {
 export function findByRegistrationId(participants, registrationId) {
   const target = normalizeText(registrationId).toLowerCase()
   if (!target) return null
-  return participants.find((item) => item.registrationId.toLowerCase() === target) ?? null
+  return (
+    participants.find((item) => String(item?.registrationId ?? '').toLowerCase() === target) ??
+    null
+  )
 }
 
 export function findByToken(participants, token) {
   const target = normalizeText(token).toLowerCase()
   if (!target) return null
-  return participants.find((item) => item.qrToken && item.qrToken.toLowerCase() === target) ?? null
+  return (
+    participants.find(
+      (item) => item?.qrToken && String(item.qrToken).toLowerCase() === target,
+    ) ?? null
+  )
 }
 
 export function nextRegistrationId(list) {

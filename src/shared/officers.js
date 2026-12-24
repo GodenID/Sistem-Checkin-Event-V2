@@ -61,7 +61,9 @@ export function authenticateOfficer(username, password) {
   if (!target || !secret) return null
   return (
     loadOfficers().find(
-      (officer) => officer.username.toLowerCase() === target && officer.password === secret,
+      (officer) =>
+        String(officer.username ?? '').toLowerCase() === target &&
+        String(officer.password ?? '') === secret,
     ) ?? null
   )
 }
