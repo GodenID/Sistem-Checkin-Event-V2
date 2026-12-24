@@ -6,12 +6,14 @@ import {
   ATTENDANCE_KEY,
   PARTICIPANTS_KEY,
   clearSession,
+  loadParticipants,
   loadSession,
   requestParticipantPass,
   saveSession,
 } from './shared/eventData'
 
 export default function App() {
+  const [participants, setParticipants] = useState(loadParticipants)
   const [sessionNik, setSessionNik] = useState(loadSession)
   const [pass, setPass] = useState(null)
   const [isLoading, setIsLoading] = useState(() => Boolean(loadSession()))
@@ -20,6 +22,7 @@ export default function App() {
     let cancelled = false
 
     async function refresh() {
+      setParticipants(loadParticipants())
       if (!sessionNik) {
         setPass(null)
         setIsLoading(false)
@@ -89,7 +92,17 @@ export default function App() {
   }
 
   if (!pass) {
-    return <LoginScreen onLogin={handleLogin} />
+    const employees = participants.length
+    const familyMembers = participants.reduce(
+      (sum, item) => sum + (Number(item?.familyTotal) || 1),
+      0,
+    )
+    return (
+      <LoginScreen
+        onLogin={handleLogin}
+        stats={{ employees, familyMembers }}
+      />
+    )
   }
 
   return (

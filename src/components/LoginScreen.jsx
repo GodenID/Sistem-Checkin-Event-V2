@@ -4,7 +4,7 @@ import { EVENT_NAME } from '../shared/eventInfo'
 import { IconAlert, IconArrowRight, IconIdCard } from './Icons'
 import Logo from './Logo'
 
-export default function LoginScreen({ onLogin }) {
+export default function LoginScreen({ onLogin, stats }) {
   const [nik, setNik] = useState('')
   const [error, setError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -39,17 +39,13 @@ export default function LoginScreen({ onLogin }) {
     <main className="login-page">
       <div className="login-container">
         <div className="brand-lockup">
-          <div>
-            <Logo className="gateon-logo--login" />
-            <div className="brand-sub">Event Check In Karyawan</div>
-          </div>
+          <Logo className="gateon-logo--login" />
         </div>
 
         <div className="login-accent" aria-hidden="true" />
 
         <header className="login-header">
-          <p className="event-name">{EVENT_NAME}</p>
-          <h1>Check in event Anda</h1>
+          <h1>{EVENT_NAME}</h1>
           <p>Masukkan Nomor Induk Karyawan (NIK) untuk menampilkan tiket dan QR Code peserta.</p>
         </header>
 
@@ -74,26 +70,33 @@ export default function LoginScreen({ onLogin }) {
               value={nik}
               onChange={handleChange}
               aria-invalid={Boolean(error)}
-              aria-describedby={error ? 'nik-error' : 'nik-hint'}
+              aria-describedby={error ? 'nik-error' : undefined}
             />
           </div>
 
-          {error ? (
+          {error && (
             <p className="field-error" id="nik-error" role="alert">
               <IconAlert size={15} />
               <span>{error}</span>
             </p>
-          ) : (
-            <p className="field-hint" id="nik-hint">
-              Sesuai data peserta yang terdaftar. Tidak ada batas jumlah digit.
-            </p>
           )}
 
           <button className="btn btn--primary btn--block" type="submit" disabled={isSubmitting}>
-            <span>{isSubmitting ? 'Memverifikasi…' : 'Lihat Tiket'}</span>
+            <span>{isSubmitting ? 'Memverifikasi…' : 'Masuk'}</span>
             {!isSubmitting && <IconArrowRight size={18} />}
           </button>
         </form>
+
+        <section className="login-stats" aria-label="Statistik peserta">
+          <div className="login-stat">
+            <span>Total Karyawan</span>
+            <strong className="tabular">{stats?.employees ?? 0}</strong>
+          </div>
+          <div className="login-stat">
+            <span>Total Anggota Keluarga</span>
+            <strong className="tabular">{stats?.familyMembers ?? 0}</strong>
+          </div>
+        </section>
       </div>
     </main>
   )
