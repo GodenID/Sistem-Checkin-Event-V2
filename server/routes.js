@@ -299,7 +299,10 @@ export function createApiRouter({ broadcast }) {
 
   router.put('/participants', requireAdmin, async (req, res, next) => {
     const participants = req.body?.participants
-    const mode = req.body?.mode === 'append' ? 'append' : 'replace'
+    const requestedMode = String(req.body?.mode ?? 'replace')
+    const mode = ['replace', 'append', 'sync'].includes(requestedMode)
+      ? requestedMode
+      : 'replace'
     if (!Array.isArray(participants)) {
       return res.status(400).json({ error: 'participants harus berupa array' })
     }
@@ -342,7 +345,7 @@ export function createApiRouter({ broadcast }) {
       }
 
       await client.query('COMMIT')
-      broadcast(['participants', 'attendance'])
+      broadcast(mode === 'replace' ? ['participants', 'attendance'] : ['participants'])
       res.json({ ok: true })
     } catch (error) {
       await client.query('ROLLBACK')
