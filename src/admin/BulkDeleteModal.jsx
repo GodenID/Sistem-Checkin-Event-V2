@@ -24,7 +24,6 @@ export default function BulkDeleteModal({ participants, attendance, onClose, onD
   const preview = useMemo(() => {
     if (targets.length === 0) return { matched: [], unmatched: [] }
     const matched = []
-    const matchedIds = new Set()
     const unmatchedTokens = new Set(targets)
 
     for (const item of participants) {
@@ -34,7 +33,6 @@ export default function BulkDeleteModal({ participants, attendance, onClose, onD
 
       if (ids.some((value) => targets.includes(value))) {
         matched.push(item)
-        matchedIds.add(item.registrationId)
         ids.forEach((value) => unmatchedTokens.delete(value))
       }
     }

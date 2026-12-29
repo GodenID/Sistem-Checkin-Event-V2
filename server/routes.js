@@ -211,20 +211,20 @@ export function createApiRouter({ broadcast }) {
       }
 
       const found = await pool.query(
-        `SELECT registration_id FROM participants
+        `SELECT registration_id, nik, qr_token FROM participants
          WHERE lower(registration_id) = ANY($1::text[])
             OR lower(nik) = ANY($1::text[])
             OR lower(qr_token) = ANY($1::text[])`,
         [targets],
       )
       const ids = found.rows.map((row) => row.registration_id)
-      const unmatched = [...new Set(
-        targets.filter((target) => !found.rows.some((row) =>
-          row.registration_id.toLowerCase() === target ||
-          row.nik.toLowerCase() === target ||
-          String(row.qr_token ?? '').toLowerCase() === target,
-        )),
-      )]
+      const matchedKeys = new Set()
+      for (const row of found.rows) {
+        matchedKeys.add(String(row.registration_id ?? '').toLowerCase())
+        matchedKeys.add(String(row.nik ?? '').toLowerCase())
+        matchedKeys.add(String(row.qr_token ?? '').toLowerCase())
+      }
+      const unmatched = targets.filter((target) => !matchedKeys.has(target))
 
       let attendanceRemoved = 0
       if (ids.length > 0) {
