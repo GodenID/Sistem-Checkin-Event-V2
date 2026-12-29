@@ -5,7 +5,6 @@ import {
   getAttendanceMap,
   getSettings,
   pool,
-  resetDemoParticipants,
   toAttendance,
   toOfficer,
   toParticipant,
@@ -82,7 +81,7 @@ export function createApiRouter({ broadcast }) {
     const token = header.startsWith('Bearer ') ? header.slice(7).trim() : ''
     if (!token) return null
     const { rows } = await pool.query(
-      `SELECT s.token, u.username
+      `SELECT s.token, u.id, u.username, u.password_hash
        FROM admin_sessions s
        JOIN admin_users u ON u.id = s.admin_id
        WHERE s.token = $1 AND s.expires_at > now()`,
@@ -97,7 +96,12 @@ export function createApiRouter({ broadcast }) {
       if (!session) {
         return res.status(401).json({ error: 'Sesi admin tidak valid atau kedaluwarsa' })
       }
-      req.admin = { username: session.username, token: session.token }
+      req.admin = {
+        id: session.id,
+        username: session.username,
+        passwordHash: session.password_hash,
+        token: session.token,
+      }
       next()
     } catch (error) {
       next(error)
@@ -178,6 +182,39 @@ export function createApiRouter({ broadcast }) {
       }
     }
     res.json({ ok: true, removed })
+  })
+
+  router.post('/admin/wipe', requireAdmin, async (req, res, next) => {
+    try {
+      const password = String(req.body?.password ?? '')
+      const attempt = attemptKey('wipe', req, req.admin.username)
+      const lock = checkLoginLock(attempt)
+      if (lock.locked) return lockResponse(res, lock.retryAfter)
+
+      if (!password || !verifyPassword(password, req.admin.passwordHash)) {
+        registerLoginFailure(attempt)
+        return res.status(403).json({ error: 'Password admin salah. Data tidak dihapus.' })
+      }
+
+      clearLoginAttempts(attempt)
+      const client = await pool.connect()
+      try {
+        await client.query('BEGIN')
+        await client.query('DELETE FROM attendance')
+        await client.query('DELETE FROM participants')
+        await client.query('COMMIT')
+      } catch (error) {
+        await client.query('ROLLBACK')
+        throw error
+      } finally {
+        client.release()
+      }
+
+      broadcast(['participants', 'attendance'])
+      res.json({ ok: true })
+    } catch (error) {
+      next(error)
+    }
   })
 
   router.post('/admin/logout', requireAdmin, async (req, res, next) => {
@@ -299,10 +336,6 @@ export function createApiRouter({ broadcast }) {
 
   router.put('/participants', requireAdmin, async (req, res, next) => {
     const participants = req.body?.participants
-    const requestedMode = String(req.body?.mode ?? 'replace')
-    const mode = ['replace', 'append', 'sync'].includes(requestedMode)
-      ? requestedMode
-      : 'replace'
     if (!Array.isArray(participants)) {
       return res.status(400).json({ error: 'participants harus berupa array' })
     }
@@ -310,11 +343,9 @@ export function createApiRouter({ broadcast }) {
     const client = await pool.connect()
     try {
       await client.query('BEGIN')
-      if (mode === 'replace') {
-        await client.query('DELETE FROM attendance')
-        await client.query('DELETE FROM participants')
-      }
 
+      // Never delete existing participants/attendance from this endpoint.
+      // Upsert only; full wipe requires the password-protected /api/admin/wipe endpoint.
       for (const item of participants) {
         const registrationId = String(item?.registrationId ?? '').trim()
         const name = String(item?.name ?? '').trim()
@@ -345,7 +376,7 @@ export function createApiRouter({ broadcast }) {
       }
 
       await client.query('COMMIT')
-      broadcast(mode === 'replace' ? ['participants', 'attendance'] : ['participants'])
+      broadcast(['participants'])
       res.json({ ok: true })
     } catch (error) {
       await client.query('ROLLBACK')
@@ -621,16 +652,6 @@ export function createApiRouter({ broadcast }) {
       )
       broadcast(['settings'])
       res.json({ ok: true, settings })
-    } catch (error) {
-      next(error)
-    }
-  })
-
-  router.post('/reset-demo', requireAdmin, async (req, res, next) => {
-    try {
-      await resetDemoParticipants()
-      broadcast(['participants', 'attendance'])
-      res.json({ ok: true })
     } catch (error) {
       next(error)
     }

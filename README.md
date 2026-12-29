@@ -46,7 +46,7 @@ Untuk development: jalankan `npm run server` di satu terminal dan `npm run dev` 
 
 Tabel dibuat otomatis saat server pertama kali jalan: `participants`, `attendance`, `officers`, `app_settings`.
 
-Data contoh tidak diisi otomatis di database. Untuk mengisinya saat development, jalankan server dengan `SEED_DEMO=true` (atau gunakan tombol **Reset ke data contoh** di admin).
+Data contoh tidak diisi otomatis di database. Untuk mengisinya saat development, jalankan server dengan `SEED_DEMO=true`.
 
 ## Deploy ke Coolify
 
@@ -87,9 +87,9 @@ Hasil build menghasilkan entri terpisah: `index.html`, `backdoor/index.html`, `s
 
 - **Tipe Tiket**: setiap peserta bertipe **Biru** atau **Hijau**. Warna tampil di tiket peserta, di modal konfirmasi petugas (supaya langsung memberi tiket fisik yang sesuai), di tabel/filter admin, dan di Excel ekspor. Bisa diimpor lewat kolom `Tipe Tiket`, ditambah manual/bulk, atau diganti kapan saja lewat tombol **Ganti Warna** di tabel admin. Default: Biru.
 - **Login admin**: panel `/backdoor` meminta username & password admin (dibuat dari env `ADMIN_USERNAME` / `ADMIN_PASSWORD` saat server pertama kali jalan).
-- **Peserta (tabel tracking)**: daftar lengkap No, Registration ID, Nama Karyawan, NIK, Total Keluarga, Department, QR Token, Status, **Jam Check In**, Gate/Petugas, dan aksi (lihat QR + cetak, check in / batalkan, hapus). Peserta bisa ditambahkan langsung satu per satu **atau banyak sekaligus (bulk)** tanpa file Excel. Dilengkapi pencarian, filter status, filter gate, muat ulang, ekspor Excel, dan reset data contoh.
+- **Peserta (tabel tracking)**: daftar lengkap No, Registration ID, Nama Karyawan, NIK, Total Keluarga, Department, QR Token, Status, **Jam Check In**, Gate/Petugas, dan aksi (lihat QR + cetak, check in / batalkan, hapus). Peserta bisa ditambahkan langsung satu per satu **atau banyak sekaligus (bulk)** tanpa file Excel. Dilengkapi pencarian, filter status, filter gate, filter tipe tiket, muat ulang, ekspor Excel, dan **Hapus Semua Data** (wajib password admin).
 - **Ekspor Excel**: mengikuti filter yang aktif (pencarian/status/gate), menghasilkan `.xlsx` dengan **filter otomatis aktif** di baris header, sheet **Peserta** dan **Ringkasan** (tanggal ekspor, filter, total hadir, persentase, rekap per gate).
-- **Impor Data**: unggah `.xls` / `.xlsx` / `.csv`, pratinjau baris valid & ditolak (validasi duplikat), pilih **Ganti seluruh data** atau **Tambah ke data saat ini**, lalu simpan.
+- **Impor Data**: unggah `.xls` / `.xlsx` / `.csv`, pratinjau baris valid & ditolak (validasi duplikat), lalu simpan. Impor **selalu menambah** ke data yang sudah ada — data lama dan riwayat check-in tidak pernah terhapus.
 - **Template Import**: tombol **Unduh Template .xls** menghasilkan file Excel dengan kolom `Registration ID`, `Nama Karyawan`, `NIK`, `Total Keluarga`, `QR Token`, `Department` plus lembar petunjuk. Registration ID baru otomatis berlanjut dari `FD27-...`.
 - **QR Token**: sambungkan QR yang sudah dibuat sebelumnya ke peserta lewat import `.xls` (`QR Token` + `NIK` / `Registration ID`) atau input satu per satu.
 - **Petugas**: tambah/ubah/hapus akun petugas (nama, username, password, gate 1–6). Contoh bawaan: `andi` / `andi123` (Gate 6) dan `siti` / `siti123` (Gate 1).

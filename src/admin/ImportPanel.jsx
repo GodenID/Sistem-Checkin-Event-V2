@@ -13,7 +13,7 @@ import {
   readSheetRows,
 } from '../shared/spreadsheet'
 
-function parseRows(rows, mode, participants) {
+function parseRows(rows, participants) {
   const detected = detectColumns(rows, ['name', 'nik'])
   if (!detected) {
     return {
@@ -23,7 +23,7 @@ function parseRows(rows, mode, participants) {
   }
 
   const { columns, headerRowIndex } = detected
-  const base = mode === 'append' ? [...participants] : []
+  const base = [...participants]
   const seenNik = new Set(base.map((item) => String(item?.nik ?? '').toLowerCase()))
   const seenReg = new Set(base.map((item) => String(item?.registrationId ?? '').toUpperCase()))
   const seenToken = new Set(
@@ -81,14 +81,11 @@ function parseRows(rows, mode, participants) {
 
 export default function ImportPanel({
   participants,
-  attendance,
   updateParticipants,
-  updateAttendance,
   notify,
 }) {
   const [rows, setRows] = useState(null)
   const [fileName, setFileName] = useState('')
-  const [mode, setMode] = useState('replace')
   const [error, setError] = useState('')
   const [isReading, setIsReading] = useState(false)
   const [isDragging, setIsDragging] = useState(false)
@@ -96,8 +93,8 @@ export default function ImportPanel({
 
   const result = useMemo(() => {
     if (!rows) return { error: '', items: [] }
-    return parseRows(rows, mode, participants)
-  }, [rows, mode, participants])
+    return parseRows(rows, participants)
+  }, [rows, participants])
 
   const validItems = result.items.filter((item) => item.status === 'valid')
   const errorItems = result.items.filter((item) => item.status === 'error')
@@ -128,16 +125,10 @@ export default function ImportPanel({
   function handleCommit() {
     if (validItems.length === 0) return
     const incoming = validItems.map((item) => item.data)
-    const nextList = mode === 'replace' ? incoming : [...participants, ...incoming]
-    const nextIds = new Set(nextList.map((item) => item.registrationId))
-    const nextAttendance = {}
-    Object.entries(attendance).forEach(([id, time]) => {
-      if (nextIds.has(id)) nextAttendance[id] = time
-    })
+    const nextList = [...participants, ...incoming]
 
-    updateParticipants(nextList, mode === 'replace' ? 'replace' : 'append')
-    updateAttendance(nextAttendance)
-    notify(`${validItems.length} peserta berhasil diimpor (${mode === 'replace' ? 'mengganti' : 'menambah'} data).`)
+    updateParticipants(nextList, 'sync')
+    notify(`${validItems.length} peserta ditambahkan. Data lama tetap tersimpan.`)
     setRows(null)
     setFileName('')
     if (fileInputRef.current) fileInputRef.current.value = ''
@@ -211,26 +202,10 @@ export default function ImportPanel({
             </div>
           </div>
 
-          <div className="mode-switch" role="radiogroup" aria-label="Metode impor">
-            <button
-              type="button"
-              className={mode === 'replace' ? 'is-active' : ''}
-              onClick={() => setMode('replace')}
-              role="radio"
-              aria-checked={mode === 'replace'}
-            >
-              Ganti seluruh data
-            </button>
-            <button
-              type="button"
-              className={mode === 'append' ? 'is-active' : ''}
-              onClick={() => setMode('append')}
-              role="radio"
-              aria-checked={mode === 'append'}
-            >
-              Tambah ke data saat ini
-            </button>
-          </div>
+          <p className="format-hint">
+            Impor selalu <strong>menambah</strong> ke data yang sudah ada. Data lama dan riwayat
+            check-in tidak akan dihapus.
+          </p>
 
           <div className="table-scroll">
             <table className="data-table">

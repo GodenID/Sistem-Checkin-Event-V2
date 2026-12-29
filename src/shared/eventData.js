@@ -126,19 +126,6 @@ export function saveParticipants(list, mode = 'sync') {
   writeJson(PARTICIPANTS_KEY, list)
 }
 
-export function resetDemoData() {
-  if (isServerMode()) {
-    apiRequest('/reset-demo', { method: 'POST' }).catch((error) =>
-      console.error('Gagal mereset data:', error),
-    )
-    clearSession()
-    return
-  }
-  saveParticipants(DEMO_PARTICIPANTS.map((item) => ({ ...item })))
-  saveAttendance({})
-  clearSession()
-}
-
 export function loadAttendance() {
   if (isServerMode()) return getServerState().attendance ?? {}
   const stored = readJson(ATTENDANCE_KEY, {})

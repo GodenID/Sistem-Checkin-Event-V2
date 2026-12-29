@@ -88,14 +88,13 @@ export default function ParticipantsPanel({
   onSaveParticipants,
   onOpenCode,
   onGoImport,
-  onResetDemo,
+  onWipeData,
   onRefresh,
 }) {
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState('all')
   const [gate, setGate] = useState('all')
   const [ticketFilter, setTicketFilter] = useState('all')
-  const [confirmReset, setConfirmReset] = useState(false)
   const [showForm, setShowForm] = useState(false)
   const [formMode, setFormMode] = useState('single')
   const [form, setForm] = useState(EMPTY_FORM)
@@ -650,31 +649,10 @@ export default function ParticipantsPanel({
       )}
 
       <div className="panel-footer no-print">
-        {confirmReset ? (
-          <div className="confirm-inline">
-            <span>Kembalikan ke 3 peserta contoh? Data peserta &amp; check in saat ini akan diganti.</span>
-            <div className="confirm-actions">
-              <button type="button" className="btn btn--outline btn--sm" onClick={() => setConfirmReset(false)}>
-                Batal
-              </button>
-              <button
-                type="button"
-                className="btn btn--danger btn--sm"
-                onClick={() => {
-                  onResetDemo()
-                  setConfirmReset(false)
-                }}
-              >
-                Ya, Reset
-              </button>
-            </div>
-          </div>
-        ) : (
-          <button type="button" className="text-muted-btn" onClick={() => setConfirmReset(true)}>
-            <IconRefresh size={15} />
-            <span>Reset ke data contoh</span>
-          </button>
-        )}
+        <button type="button" className="text-muted-btn" onClick={onWipeData}>
+          <IconRefresh size={15} />
+          <span>Hapus Semua Data</span>
+        </button>
       </div>
     </div>
   )

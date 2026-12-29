@@ -16,7 +16,6 @@ import {
   requestCheckIn,
   requestDeleteParticipant,
   requestUndoCheckIn,
-  resetDemoData,
   saveAttendance,
   saveParticipants,
 } from '../shared/eventData'
@@ -39,6 +38,7 @@ import OfficersPanel from './OfficersPanel'
 import ParticipantsPanel from './ParticipantsPanel'
 import TokenPanel from './TokenPanel'
 import VerifyPanel from './VerifyPanel'
+import WipeDataModal from './WipeDataModal'
 
 const TABS = [
   { id: 'participants', label: 'Peserta' },
@@ -171,6 +171,7 @@ export default function AdminApp() {
   const [attendance, setAttendance] = useState(loadAttendance)
   const [activeTab, setActiveTab] = useState('participants')
   const [codeParticipant, setCodeParticipant] = useState(null)
+  const [wipeOpen, setWipeOpen] = useState(false)
   const [toast, setToast] = useState(null)
   const [adminSession, setAdminSession] = useState(() =>
     isServerMode() ? loadAdminSession() : { username: 'Lokal', token: null },
@@ -270,12 +271,12 @@ export default function AdminApp() {
     notify('Data peserta diperbarui.')
   }
 
-  function handleResetDemo() {
-    resetDemoData()
+  function handleWipeDone() {
     setParticipants(loadParticipants())
     setAttendance(loadAttendance())
     setCodeParticipant(null)
-    notify('Data dikembalikan ke contoh awal.')
+    setWipeOpen(false)
+    notify('Seluruh data peserta & check-in telah dihapus.', 'warning')
   }
 
   async function handleAdminLogout() {
@@ -404,7 +405,7 @@ export default function AdminApp() {
               onSaveParticipants={updateParticipants}
               onOpenCode={setCodeParticipant}
               onGoImport={() => setActiveTab('import')}
-              onResetDemo={handleResetDemo}
+              onWipeData={() => setWipeOpen(true)}
               onRefresh={handleRefresh}
               notify={notify}
             />
@@ -412,9 +413,7 @@ export default function AdminApp() {
           {activeTab === 'import' && (
             <ImportPanel
               participants={participants}
-              attendance={attendance}
               updateParticipants={updateParticipants}
-              updateAttendance={updateAttendance}
               notify={notify}
             />
           )}
@@ -446,6 +445,10 @@ export default function AdminApp() {
           attendance={attendance}
           onClose={() => setCodeParticipant(null)}
         />
+      )}
+
+      {wipeOpen && (
+        <WipeDataModal onClose={() => setWipeOpen(false)} onDone={handleWipeDone} />
       )}
 
       {toast && (

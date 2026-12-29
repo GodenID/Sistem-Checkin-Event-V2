@@ -1400,6 +1400,13 @@ a {
   padding: 12px 20px 0;
 }
 
+.wipe-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 20px;
+}
+
 .modal-meta {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
