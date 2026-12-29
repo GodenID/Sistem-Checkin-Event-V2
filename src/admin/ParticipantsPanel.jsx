@@ -7,7 +7,8 @@ import {
   IconSearch,
   IconUpload,
 } from '../components/Icons'
-import { getAttendanceEntry, nextQrToken, nextRegistrationId } from '../shared/eventData'
+import { getAttendanceEntry, nextQrToken, nextRegistrationId, normalizeTicketType } from '../shared/eventData.js'
+import TicketTypeBadge from '../components/TicketTypeBadge'
 import { downloadParticipantExport, downloadParticipantTemplate } from '../shared/spreadsheet'
 
 const EMPTY_FORM = {
@@ -15,6 +16,7 @@ const EMPTY_FORM = {
   name: '',
   nik: '',
   familyTotal: '1',
+  ticketType: 'biru',
   division: '',
   qrToken: '',
 }
@@ -38,8 +40,9 @@ function parseBulkRows(text, participants) {
       const parts = raw.split(/\s*\|\s*|\t/).map((part) => part.trim())
       if (index === 0 && /^nama/i.test(parts[0] ?? '') && /^nik/i.test(parts[1] ?? '')) return
 
-      const [name = '', nik = '', familyRaw = '', department = '', tokenInput = ''] = parts
+      const [name = '', nik = '', familyRaw = '', ticketInput = '', department = '', tokenInput = ''] = parts
       const familyTotal = Math.max(1, Number.parseInt(familyRaw, 10) || 1)
+      const ticketType = normalizeTicketType(ticketInput)
 
       let message = ''
       if (!name) message = 'Nama kosong'
@@ -49,7 +52,15 @@ function parseBulkRows(text, participants) {
 
       const registrationId = nextRegistrationId(working)
       const qrToken = tokenInput || nextQrToken(working, registrationId)
-      const data = { registrationId, name, nik, familyTotal, division: department, qrToken }
+      const data = {
+        registrationId,
+        name,
+        nik,
+        familyTotal,
+        ticketType,
+        division: department,
+        qrToken,
+      }
 
       if (!message) {
         usedNik.add(nik.toLowerCase())
@@ -83,6 +94,7 @@ export default function ParticipantsPanel({
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState('all')
   const [gate, setGate] = useState('all')
+  const [ticketFilter, setTicketFilter] = useState('all')
   const [confirmReset, setConfirmReset] = useState(false)
   const [showForm, setShowForm] = useState(false)
   const [formMode, setFormMode] = useState('single')
@@ -102,11 +114,22 @@ export default function ParticipantsPanel({
       if (status === 'checked' && !checked) return false
       if (status === 'pending' && checked) return false
       if (gate !== 'all' && Number(entry?.gate) !== Number(gate)) return false
+      if (ticketFilter !== 'all' && normalizeTicketType(item.ticketType) !== ticketFilter) {
+        return false
+      }
       if (!needle) return true
       return [item.registrationId, item.name, item.nik, item.division, item.qrToken]
         .some((value) => String(value ?? '').toLowerCase().includes(needle))
     })
-  }, [participants, attendance, query, status, gate])
+  }, [participants, attendance, query, status, gate, ticketFilter])
+
+  const ticketCounts = useMemo(
+    () => ({
+      biru: participants.filter((item) => normalizeTicketType(item.ticketType) !== 'hijau').length,
+      hijau: participants.filter((item) => normalizeTicketType(item.ticketType) === 'hijau').length,
+    }),
+    [participants],
+  )
 
   const filterLabel = useMemo(() => {
     const parts = []
@@ -114,8 +137,9 @@ export default function ParticipantsPanel({
     if (status === 'checked') parts.push('Status: Sudah Check In')
     if (status === 'pending') parts.push('Status: Belum Check In')
     if (gate !== 'all') parts.push(`Gate ${gate}`)
+    if (ticketFilter !== 'all') parts.push(`Tiket ${ticketFilter === 'biru' ? 'Biru' : 'Hijau'}`)
     return parts.length > 0 ? parts.join(' · ') : 'Semua peserta'
-  }, [query, status, gate])
+  }, [query, status, gate, ticketFilter])
 
   function handleFormChange(event) {
     const { name, value } = event.target
@@ -154,6 +178,7 @@ export default function ParticipantsPanel({
           registrationId,
           name,
           nik,
+          ticketType: normalizeTicketType(form.ticketType),
           division: form.division.trim(),
           familyTotal: Math.max(1, Number.parseInt(form.familyTotal, 10) || 1),
           qrToken,
@@ -298,6 +323,19 @@ export default function ParticipantsPanel({
               />
             </div>
             <div>
+              <label className="field-label" htmlFor="add-ticket-type">Tipe Tiket</label>
+              <select
+                id="add-ticket-type"
+                className="select-control select-control--block"
+                name="ticketType"
+                value={form.ticketType}
+                onChange={handleFormChange}
+              >
+                <option value="biru">Biru</option>
+                <option value="hijau">Hijau</option>
+              </select>
+            </div>
+            <div>
               <label className="field-label" htmlFor="add-division">Department</label>
               <input
                 id="add-division"
@@ -337,12 +375,13 @@ export default function ParticipantsPanel({
                 rows={6}
                 value={bulkText}
                 onChange={(event) => setBulkText(event.target.value)}
-                placeholder={'Nama Karyawan | NIK | Total Keluarga | Department\nRaka Pratama | 1024 | 3 | Operasional\nNadia Kusuma | 20230001 | 2 | Teknologi Informasi'}
+                placeholder={'Nama Karyawan | NIK | Total Keluarga | Tipe Tiket | Department | QR Token\nRaka Pratama | 1024 | 3 | Biru | Operasional\nNadia Kusuma | 20230001 | 2 | Hijau | Teknologi Informasi'}
               />
               <p className="format-hint">
                 Satu baris = satu peserta. Format:{' '}
-                <strong>Nama | NIK | Total Keluarga | Department | QR Token</strong>. Total Keluarga,
-                Department, dan QR Token opsional. Pemisah bisa <code>|</code> atau Tab.
+                <strong>Nama | NIK | Total Keluarga | Tipe Tiket | Department | QR Token</strong>.
+                Total Keluarga, Tipe Tiket (default Biru), Department, dan QR Token opsional.
+                Pemisah bisa <code>|</code> atau Tab.
               </p>
             </div>
 
@@ -364,6 +403,7 @@ export default function ParticipantsPanel({
                         <th>Nama</th>
                         <th>NIK</th>
                         <th>Total Keluarga</th>
+                        <th>Tipe Tiket</th>
                         <th>Department</th>
                         <th>Hasil</th>
                       </tr>
@@ -375,6 +415,9 @@ export default function ParticipantsPanel({
                           <td className="strong">{row.data.name || '—'}</td>
                           <td className="tabular">{row.data.nik || '—'}</td>
                           <td className="tabular">{row.data.familyTotal}</td>
+                          <td>
+                            <TicketTypeBadge ticketType={row.data.ticketType} />
+                          </td>
                           <td>{row.data.division || '—'}</td>
                           <td>
                             {row.status === 'valid' ? (
@@ -446,6 +489,16 @@ export default function ParticipantsPanel({
             <option key={number} value={number}>Gate {number}</option>
           ))}
         </select>
+        <select
+          className="select-control"
+          value={ticketFilter}
+          onChange={(event) => setTicketFilter(event.target.value)}
+          aria-label="Filter tipe tiket"
+        >
+          <option value="all">Semua tiket</option>
+          <option value="biru">Tiket Biru ({ticketCounts.biru})</option>
+          <option value="hijau">Tiket Hijau ({ticketCounts.hijau})</option>
+        </select>
       </div>
 
       {filtered.length > 0 ? (
@@ -458,6 +511,7 @@ export default function ParticipantsPanel({
                 <th>Nama Karyawan</th>
                 <th>NIK</th>
                 <th>Total Keluarga</th>
+                <th>Tipe Tiket</th>
                 <th>Department</th>
                 <th>QR Token</th>
                 <th>Status</th>
@@ -477,6 +531,7 @@ export default function ParticipantsPanel({
                     <td className="strong">{item.name}</td>
                     <td className="tabular">{item.nik}</td>
                     <td className="tabular">{item.familyTotal ?? 1}</td>
+                    <td><TicketTypeBadge ticketType={item.ticketType} /></td>
                     <td>{item.division || '—'}</td>
                     <td className="mono">{item.qrToken || '—'}</td>
                     <td>
@@ -497,6 +552,24 @@ export default function ParticipantsPanel({
                     </td>
                     <td className="col-actions">
                       <div className="row-actions">
+                        <button
+                          type="button"
+                          className="row-btn"
+                          onClick={() => {
+                            const nextType = normalizeTicketType(item.ticketType) === 'hijau' ? 'biru' : 'hijau'
+                            onSaveParticipants(
+                              participants.map((row) =>
+                                row.registrationId === item.registrationId
+                                  ? { ...row, ticketType: nextType }
+                                  : row,
+                              ),
+                              'sync',
+                            )
+                          }}
+                          title="Ganti tipe tiket"
+                        >
+                          Ganti Warna
+                        </button>
                         <button
                           type="button"
                           className="row-btn"

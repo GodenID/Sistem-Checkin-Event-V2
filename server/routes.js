@@ -207,6 +207,7 @@ export function createApiRouter({ broadcast }) {
             name: row.name,
             division: row.division,
             familyTotal: row.family_total,
+            ticketType: row.ticket_type === 'hijau' ? 'hijau' : 'biru',
           })),
           attendance: Object.fromEntries(
             Object.entries(attendance).map(([id, entry]) => [
@@ -317,15 +318,17 @@ export function createApiRouter({ broadcast }) {
         const nik = String(item?.nik ?? '').trim()
         if (!registrationId || !name || !nik) continue
         const familyTotal = Math.max(1, Number.parseInt(item?.familyTotal, 10) || 1)
+        const ticketType = String(item?.ticketType ?? '').toLowerCase() === 'hijau' ? 'hijau' : 'biru'
         await client.query(
-          `INSERT INTO participants (registration_id, name, nik, division, family_total, qr_token)
-           VALUES ($1, $2, $3, $4, $5, $6)
+          `INSERT INTO participants (registration_id, name, nik, division, family_total, qr_token, ticket_type)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)
            ON CONFLICT (registration_id) DO UPDATE SET
              name = EXCLUDED.name,
              nik = EXCLUDED.nik,
              division = EXCLUDED.division,
              family_total = EXCLUDED.family_total,
-             qr_token = EXCLUDED.qr_token`,
+             qr_token = EXCLUDED.qr_token,
+             ticket_type = EXCLUDED.ticket_type`,
           [
             registrationId,
             name,
@@ -333,6 +336,7 @@ export function createApiRouter({ broadcast }) {
             String(item?.division ?? ''),
             familyTotal,
             String(item?.qrToken ?? ''),
+            ticketType,
           ],
         )
       }

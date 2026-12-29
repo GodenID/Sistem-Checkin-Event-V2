@@ -2,7 +2,7 @@ import * as XLSXModule from 'xlsx-js-style'
 
 // xlsx-js-style ships a UMD bundle; support both interop shapes.
 const XLSX = XLSXModule.default ?? XLSXModule
-import { getAttendanceEntry } from './eventData.js'
+import { getAttendanceEntry, normalizeTicketType } from './eventData.js'
 import { EVENT_NAME } from './eventInfo.js'
 
 const HEADER_ALIASES = {
@@ -10,6 +10,7 @@ const HEADER_ALIASES = {
   name: ['namakaryawan', 'namapeserta', 'nama', 'fullname', 'namalengkap'],
   nik: ['nik', 'nomorindukkaryawan', 'nomorinduk', 'idkaryawan', 'nip'],
   familyTotal: ['totalkeluarga', 'jumlahkeluarga', 'keluarga', 'totalanggota', 'familytotal'],
+  ticketType: ['tipetiket', 'warnatiket', 'tiket', 'warna', 'tickettype', 'ticket', 'color'],
   qrToken: ['qrtoken', 'tokenqr', 'token', 'kodeqr', 'qrid', 'qr'],
   division: ['divisi', 'departemen', 'department', 'unit', 'bagian'],
 }
@@ -79,6 +80,10 @@ function formatFileStamp(date = new Date()) {
 const EXPORT_COLORS = {
   red: 'D41C2C',
   redSoft: 'FDE8EA',
+  blue: '2563EB',
+  blueSoft: 'EFF6FF',
+  green: '16794A',
+  greenSoft: 'EFFAF3',
   ink: '18181B',
   white: 'FFFFFF',
   muted: '8B8B93',
@@ -110,11 +115,11 @@ export function downloadParticipantTemplate() {
     {
       name: 'Peserta',
       rows: [
-        ['Registration ID', 'Nama Karyawan', 'NIK', 'Total Keluarga', 'QR Token', 'Department'],
-        ['FD27-00001', 'Raka Pratama', '1024', 3, 'F443266493DC43F383569B3A2B7A77FB', 'Operasional'],
-        ['FD27-00002', 'Nadia Kusuma', '20230001', 2, '', 'Teknologi Informasi'],
+        ['Registration ID', 'Nama Karyawan', 'NIK', 'Total Keluarga', 'Tipe Tiket', 'QR Token', 'Department'],
+        ['FD27-00001', 'Raka Pratama', '1024', 3, 'Biru', 'F443266493DC43F383569B3A2B7A77FB', 'Operasional'],
+        ['FD27-00002', 'Nadia Kusuma', '20230001', 2, 'Hijau', '', 'Teknologi Informasi'],
       ],
-      widths: [18, 28, 22, 16, 34, 24],
+      widths: [18, 28, 22, 16, 14, 34, 24],
     },
     {
       name: 'Petunjuk',
@@ -126,6 +131,7 @@ export function downloadParticipantTemplate() {
         ['Registration ID opsional; jika kosong akan dibuat otomatis (FD27-00001, FD27-00002, ...).'],
         ['QR Token opsional; isi dengan isi QR yang sudah dibuat sebelumnya (contoh: F443266493DC43F383569B3A2B7A77FB). Jika kosong, token otomatis dibuat.'],
         ['Total Keluarga opsional: jumlah anggota keluarga termasuk karyawan itu sendiri. Jika kosong, default 1.'],
+        ['Tipe Tiket: isi "Biru" atau "Hijau". Jika kosong, default Biru.'],
         ['Department opsional (kolom "Divisi" lama tetap diterima).'],
         ['Baris duplikat berdasarkan NIK, Registration ID, atau QR Token akan ditandai dan dilewati.'],
         ['Simpan file dengan format .xls, .xlsx, atau .csv.'],
@@ -167,7 +173,7 @@ export function downloadParticipantExport(participants, attendance, options = {}
   const rows = [
     [
       'Registration ID', 'Nama Karyawan', 'NIK', 'Total Keluarga',
-      'QR Token', 'Department', 'Status', 'Jam Check In', 'Gate', 'Petugas',
+      'Tipe Tiket', 'QR Token', 'Department', 'Status', 'Jam Check In', 'Gate', 'Petugas',
     ],
     ...participants.map((item) => {
       const entry = getAttendanceEntry(attendance, item.registrationId)
@@ -176,6 +182,7 @@ export function downloadParticipantExport(participants, attendance, options = {}
         item.name,
         item.nik,
         item.familyTotal ?? 1,
+        normalizeTicketType(item.ticketType) === 'hijau' ? 'Hijau' : 'Biru',
         item.qrToken,
         item.division,
         entry ? 'Sudah Check In' : 'Belum Check In',
@@ -199,6 +206,11 @@ export function downloadParticipantExport(participants, attendance, options = {}
     if (Number.isInteger(gate)) gateCounts.set(gate, (gateCounts.get(gate) ?? 0) + 1)
   })
 
+  const blueCount = participants.filter(
+    (item) => normalizeTicketType(item.ticketType) !== 'hijau',
+  ).length
+  const greenCount = participants.length - blueCount
+
   const summaryRows = [
     [EVENT_NAME, ''],
     ['Ringkasan Data Peserta & Kehadiran', ''],
@@ -213,13 +225,17 @@ export function downloadParticipantExport(participants, attendance, options = {}
     ['Belum check in', participants.length - checkedCount],
     ['Persentase hadir', `${percent}%`],
     ['', ''],
+    ['Tipe Tiket', 'Jumlah Karyawan'],
+    ['Biru', blueCount],
+    ['Hijau', greenCount],
+    ['', ''],
     ['Rekap per Gate', ''],
     ['Gate', 'Jumlah hadir'],
     ...[1, 2, 3, 4, 5, 6].map((gate) => [`Gate ${gate}`, gateCounts.get(gate) ?? 0]),
   ]
 
   const sheet = XLSX.utils.aoa_to_sheet(rows)
-  sheet['!cols'] = [18, 28, 22, 16, 34, 24, 18, 16, 12, 24].map((wch) => ({ wch }))
+  sheet['!cols'] = [18, 28, 22, 16, 14, 34, 24, 18, 16, 12, 24].map((wch) => ({ wch }))
   sheet['!rows'] = [{ hpt: 30 }]
   sheet['!autofilter'] = {
     ref: XLSX.utils.encode_range({
@@ -228,7 +244,9 @@ export function downloadParticipantExport(participants, attendance, options = {}
     }),
   }
 
-  styleSheetRange(sheet, `A1:J${rows.length}`, (r, c, value) => {
+  const lastCol = rows[0].length - 1
+  const lastLetter = XLSX.utils.encode_col(lastCol)
+  styleSheetRange(sheet, `A1:${lastLetter}${rows.length}`, (r, c, value) => {
     if (r === 0) {
       return {
         font: { bold: true, sz: 10.5, color: { rgb: EXPORT_COLORS.white } },
@@ -253,10 +271,15 @@ export function downloadParticipantExport(participants, attendance, options = {}
 
     if (c === 0) style.font = { ...style.font, bold: true, color: { rgb: EXPORT_COLORS.red } }
     if (c === 1) style.font = { ...style.font, bold: true }
-    if ([3, 6, 7, 8].includes(c)) {
+    if ([3, 4, 7, 8, 9].includes(c)) {
       style.alignment = { ...style.alignment, horizontal: 'center' }
     }
-    if (c === 6) {
+    if (c === 4) {
+      const isHijau = String(value) === 'Hijau'
+      style.font = { ...style.font, bold: true, color: { rgb: isHijau ? EXPORT_COLORS.green : EXPORT_COLORS.blue } }
+      style.fill = { patternType: 'solid', fgColor: { rgb: isHijau ? EXPORT_COLORS.greenSoft : EXPORT_COLORS.blueSoft } }
+    }
+    if (c === 7) {
       if (String(value) === 'Sudah Check In') {
         style.font = { ...style.font, bold: true, color: { rgb: EXPORT_COLORS.green } }
         style.fill = { patternType: 'solid', fgColor: { rgb: EXPORT_COLORS.greenSoft } }
@@ -265,7 +288,7 @@ export function downloadParticipantExport(participants, attendance, options = {}
         style.fill = { patternType: 'solid', fgColor: { rgb: EXPORT_COLORS.redSoft } }
       }
     }
-    if (c === 8 && value) {
+    if (c === 9 && value) {
       style.font = { ...style.font, bold: true, color: { rgb: EXPORT_COLORS.red } }
     }
     return style
@@ -274,13 +297,13 @@ export function downloadParticipantExport(participants, attendance, options = {}
   const summarySheet = XLSX.utils.aoa_to_sheet(summaryRows)
   summarySheet['!cols'] = [{ wch: 30 }, { wch: 58 }]
   summarySheet['!rows'] = [{ hpt: 36 }]
-  summarySheet['!merges'] = [
-    { s: { r: 0, c: 0 }, e: { r: 0, c: 1 } },
-    { s: { r: 7, c: 0 }, e: { r: 7, c: 1 } },
-    { s: { r: 13, c: 0 }, e: { r: 13, c: 1 } },
-  ]
+  const sectionRows = [7, 13, 18]
+  summarySheet['!merges'] = sectionRows.map((row) => ({
+    s: { r: row, c: 0 },
+    e: { r: row, c: 1 },
+  }))
 
-  styleSheetRange(summarySheet, `A1:B${summaryRows.length}`, (r, c) => {
+  styleSheetRange(summarySheet, `A1:B${summaryRows.length}`, (r, c, value) => {
     if (r === 0) {
       return {
         font: { bold: true, sz: 16, color: { rgb: EXPORT_COLORS.red } },
@@ -290,7 +313,7 @@ export function downloadParticipantExport(participants, attendance, options = {}
     if (r === 1) {
       return { font: { sz: 10.5, color: { rgb: EXPORT_COLORS.muted } } }
     }
-    if (r === 7 || r === 13) {
+    if (sectionRows.includes(r)) {
       return {
         font: { bold: true, sz: 11, color: { rgb: EXPORT_COLORS.red } },
         fill: { patternType: 'solid', fgColor: { rgb: EXPORT_COLORS.redSoft } },
@@ -328,7 +351,24 @@ export function downloadParticipantExport(participants, attendance, options = {}
         alignment: { ...base.alignment, horizontal: 'center' },
       }
     }
-    if (r === 14) {
+    if (r === 14 || r === 15) {
+      const isHijau = r === 15
+      const base = {
+        font: {
+          bold: true,
+          sz: 10.5,
+          color: { rgb: isHijau ? EXPORT_COLORS.green : EXPORT_COLORS.blue },
+        },
+        fill: {
+          patternType: 'solid',
+          fgColor: { rgb: isHijau ? EXPORT_COLORS.greenSoft : EXPORT_COLORS.blueSoft },
+        },
+        border: thinBorder(),
+        alignment: { vertical: 'center' },
+      }
+      return c === 0 ? base : { ...base, alignment: { ...base.alignment, horizontal: 'center' } }
+    }
+    if (r === 19) {
       return {
         font: { bold: true, sz: 10.5, color: { rgb: EXPORT_COLORS.white } },
         fill: { patternType: 'solid', fgColor: { rgb: EXPORT_COLORS.ink } },
@@ -336,7 +376,7 @@ export function downloadParticipantExport(participants, attendance, options = {}
         border: thinBorder(EXPORT_COLORS.ink),
       }
     }
-    if (r >= 15 && r <= 20) {
+    if (r >= 20 && r <= 25) {
       const zebra = r % 2 === 0 ? EXPORT_COLORS.rowAlt : EXPORT_COLORS.white
       const base = {
         fill: { patternType: 'solid', fgColor: { rgb: zebra } },

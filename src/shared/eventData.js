@@ -48,12 +48,13 @@ const DEMO_ROWS = [
 ]
 
 export const DEMO_PARTICIPANTS = DEMO_ROWS.map(
-  ([registrationId, name, nik, division, familyTotal, token]) => ({
+  ([registrationId, name, nik, division, familyTotal, token], index) => ({
     registrationId,
     name,
     nik,
     division,
     familyTotal,
+    ticketType: index % 2 === 0 ? 'biru' : 'hijau',
     qrToken: token || generateHexToken(registrationId),
   }),
 )
@@ -89,6 +90,11 @@ export function normalizeText(value) {
   return String(value ?? '').trim().replace(/\s+/g, ' ')
 }
 
+export function normalizeTicketType(value) {
+  const raw = String(value ?? '').trim().toLowerCase()
+  return raw === 'hijau' || raw === 'green' || raw === 'hijau tua' ? 'hijau' : 'biru'
+}
+
 export function loadParticipants() {
   if (isServerMode()) return getServerState().participants ?? []
   const stored = readJson(PARTICIPANTS_KEY, null)
@@ -100,6 +106,7 @@ export function loadParticipants() {
       division: normalizeText(item?.division),
       familyTotal: Math.max(1, Number.parseInt(item?.familyTotal, 10) || 1),
       qrToken: normalizeText(item?.qrToken),
+      ticketType: normalizeTicketType(item?.ticketType),
     }))
   }
   const seeded = DEMO_PARTICIPANTS.map((item) => ({ ...item }))

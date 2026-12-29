@@ -19,7 +19,8 @@ const SCHEMA = `
     nik TEXT NOT NULL,
     division TEXT NOT NULL DEFAULT '',
     family_total INTEGER NOT NULL DEFAULT 1,
-    qr_token TEXT NOT NULL DEFAULT ''
+    qr_token TEXT NOT NULL DEFAULT '',
+    ticket_type TEXT NOT NULL DEFAULT 'biru'
   );
 
   CREATE TABLE IF NOT EXISTS attendance (
@@ -64,6 +65,10 @@ const SCHEMA = `
   CREATE INDEX IF NOT EXISTS attendance_gate_idx ON attendance (gate);
 `
 
+const MIGRATIONS = [
+  "ALTER TABLE participants ADD COLUMN IF NOT EXISTS ticket_type TEXT NOT NULL DEFAULT 'biru'",
+]
+
 export function toParticipant(row) {
   return {
     registrationId: row.registration_id,
@@ -72,6 +77,7 @@ export function toParticipant(row) {
     division: row.division,
     familyTotal: row.family_total,
     qrToken: row.qr_token,
+    ticketType: row.ticket_type === 'hijau' ? 'hijau' : 'biru',
   }
 }
 
@@ -106,8 +112,8 @@ export async function getSettings() {
 async function seedParticipants() {
   for (const item of DEMO_PARTICIPANTS) {
     await pool.query(
-      `INSERT INTO participants (registration_id, name, nik, division, family_total, qr_token)
-       VALUES ($1, $2, $3, $4, $5, $6)
+      `INSERT INTO participants (registration_id, name, nik, division, family_total, qr_token, ticket_type)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
        ON CONFLICT DO NOTHING`,
       [
         item.registrationId,
@@ -116,6 +122,7 @@ async function seedParticipants() {
         item.division,
         item.familyTotal ?? 1,
         item.qrToken,
+        item.ticketType === 'hijau' ? 'hijau' : 'biru',
       ],
     )
   }
@@ -150,6 +157,9 @@ export async function resetDemoParticipants() {
 
 export async function initDb() {
   await pool.query(SCHEMA)
+  for (const statement of MIGRATIONS) {
+    await pool.query(statement)
+  }
 
   // Data contoh hanya diisi bila diminta eksplisit (SEED_DEMO=true).
   if (process.env.SEED_DEMO === 'true') {

@@ -11,6 +11,8 @@
   --red-hover: #b71725;
   --red-press: #9e131f;
   --red-tint: #fef2f2;
+  --blue: #2563eb;
+  --blue-tint: #eff6ff;
   --green: #16794a;
   --green-tint: #effaf3;
   --radius: 10px;
@@ -58,6 +60,50 @@ a {
 
 .tabular {
   font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Ticket type ---------- */
+
+.ticket-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+.ticket-badge--biru {
+  background: var(--blue-tint);
+  color: var(--blue);
+  border: 1px solid #bfdbfe;
+}
+
+.ticket-badge--hijau {
+  background: var(--green-tint);
+  color: var(--green);
+  border: 1px solid #bbf7d0;
+}
+
+.ticket-badge-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.ticket-badge--lg {
+  padding: 9px 15px;
+  font-size: 13px;
+}
+
+.ticket-badge--lg .ticket-badge-dot {
+  width: 9px;
+  height: 9px;
 }
 
 /* ---------- Brand ---------- */
@@ -435,12 +481,38 @@ a {
   overflow: hidden;
 }
 
+.pass-ticket-band {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  background: var(--blue);
+  color: var(--white);
+}
+
+.pass-card--hijau .pass-ticket-band {
+  background: var(--green);
+}
+
+.pass-ticket-band .ticket-badge {
+  background: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  color: var(--white);
+}
+
+.pass-ticket-band-note {
+  font-size: 11px;
+  font-weight: 500;
+  text-align: right;
+  opacity: 0.9;
+}
+
 .pass-identity-line {
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 16px 18px;
-  border-top: 3px solid var(--red);
   border-bottom: 1px solid var(--border);
 }
 

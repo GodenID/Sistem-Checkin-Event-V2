@@ -85,6 +85,7 @@ Hasil build menghasilkan entri terpisah: `index.html`, `backdoor/index.html`, `s
 
 ## Halaman Admin (`/backdoor`)
 
+- **Tipe Tiket**: setiap peserta bertipe **Biru** atau **Hijau**. Warna tampil di tiket peserta, di modal konfirmasi petugas (supaya langsung memberi tiket fisik yang sesuai), di tabel/filter admin, dan di Excel ekspor. Bisa diimpor lewat kolom `Tipe Tiket`, ditambah manual/bulk, atau diganti kapan saja lewat tombol **Ganti Warna** di tabel admin. Default: Biru.
 - **Login admin**: panel `/backdoor` meminta username & password admin (dibuat dari env `ADMIN_USERNAME` / `ADMIN_PASSWORD` saat server pertama kali jalan).
 - **Peserta (tabel tracking)**: daftar lengkap No, Registration ID, Nama Karyawan, NIK, Total Keluarga, Department, QR Token, Status, **Jam Check In**, Gate/Petugas, dan aksi (lihat QR + cetak, check in / batalkan, hapus). Peserta bisa ditambahkan langsung satu per satu **atau banyak sekaligus (bulk)** tanpa file Excel. Dilengkapi pencarian, filter status, filter gate, muat ulang, ekspor Excel, dan reset data contoh.
 - **Ekspor Excel**: mengikuti filter yang aktif (pencarian/status/gate), menghasilkan `.xlsx` dengan **filter otomatis aktif** di baris header, sheet **Peserta** dan **Ringkasan** (tanggal ekspor, filter, total hadir, persentase, rekap per gate).

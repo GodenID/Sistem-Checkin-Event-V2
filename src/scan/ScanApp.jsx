@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import ConnectionStatus from '../components/ConnectionStatus'
 import { IconAlert, IconCheck, IconClose, IconLogout, IconQr, IconSearch } from '../components/Icons'
 import Logo from '../components/Logo'
+import TicketTypeBadge from '../components/TicketTypeBadge'
 import {
   ATTENDANCE_KEY,
   getAttendanceEntry,
@@ -128,6 +129,11 @@ function ResultModal({ result, onConfirm, onCancel }) {
           <button type="button" className="scan-icon-btn" onClick={onCancel} aria-label="Tutup">
             <IconClose size={19} />
           </button>
+        </div>
+
+        <div className="scan-ticket-band">
+          <span className="scan-ticket-label">Berikan tiket kepada peserta</span>
+          <TicketTypeBadge ticketType={participant.ticketType} large />
         </div>
 
         <div className="scan-modal-meta">
@@ -312,6 +318,7 @@ export default function ScanApp() {
       {
         registrationId: response.participant?.registrationId ?? result.participant.registrationId,
         name: response.participant?.name ?? result.participant.name,
+        ticketType: response.participant?.ticketType ?? result.participant.ticketType,
         gate: result.gate,
         time:
           response.entry?.time ??
@@ -438,6 +445,9 @@ export default function ScanApp() {
                     <span className="muted tabular">{item.registrationId}</span>
                   </div>
                   <div className="scan-recent-meta">
+                    {item.ticketType && (
+                      <TicketTypeBadge ticketType={item.ticketType} label={false} />
+                    )}
                     <span className="scan-gate scan-gate--sm">Gate {item.gate}</span>
                     <span className="tabular">{item.time}</span>
                   </div>

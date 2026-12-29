@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import ConnectionStatus from '../components/ConnectionStatus'
 import { IconCheck, IconClose, IconDownload, IconRefresh } from '../components/Icons'
 import Logo from '../components/Logo'
+import TicketTypeBadge from '../components/TicketTypeBadge'
 import QrCanvas from '../components/QrCanvas'
 import QrLightbox from '../components/QrLightbox'
 import { downloadQrPng } from '../shared/qrExport'
@@ -9,6 +10,7 @@ import {
   ATTENDANCE_KEY,
   PARTICIPANTS_KEY,
   getAttendanceEntry,
+  normalizeTicketType,
   loadAttendance,
   loadParticipants,
   requestCheckIn,
@@ -82,6 +84,10 @@ function CodeModal({ participant, attendance, onClose }) {
           <button type="button" className="icon-button" onClick={onClose} aria-label="Tutup">
             <IconClose size={19} />
           </button>
+        </div>
+
+        <div className="modal-ticket-row">
+          <TicketTypeBadge ticketType={participant.ticketType} large />
         </div>
 
         <div className="modal-meta">
@@ -291,6 +297,8 @@ export default function AdminApp() {
       checked,
       pending: participants.length - checked,
       tokens: participants.filter((item) => Boolean(item.qrToken)).length,
+      biru: participants.filter((item) => normalizeTicketType(item.ticketType) !== 'hijau').length,
+      hijau: participants.filter((item) => normalizeTicketType(item.ticketType) === 'hijau').length,
     }
   }, [participants, attendance])
 
@@ -360,6 +368,14 @@ export default function AdminApp() {
           <div className="summary-cell">
             <span>QR Token Tertaut</span>
             <strong className="tabular">{stats.tokens}</strong>
+          </div>
+          <div className="summary-cell">
+            <span>Tiket Biru</span>
+            <strong className="tabular" style={{ color: 'var(--blue)' }}>{stats.biru}</strong>
+          </div>
+          <div className="summary-cell">
+            <span>Tiket Hijau</span>
+            <strong className="tabular text-green">{stats.hijau}</strong>
           </div>
         </section>
 

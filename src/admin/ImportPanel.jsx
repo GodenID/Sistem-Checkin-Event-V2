@@ -1,6 +1,12 @@
 import { useMemo, useRef, useState } from 'react'
 import { IconAlert, IconCheck, IconDownload, IconUpload } from '../components/Icons'
-import { normalizeText, nextQrToken, nextRegistrationId } from '../shared/eventData'
+import {
+  normalizeText,
+  normalizeTicketType,
+  nextQrToken,
+  nextRegistrationId,
+} from '../shared/eventData.js'
+import TicketTypeBadge from '../components/TicketTypeBadge'
 import {
   detectColumns,
   downloadParticipantTemplate,
@@ -36,6 +42,7 @@ function parseRows(rows, mode, participants) {
     const division = get('division')
     const familyRaw = Number.parseInt(get('familyTotal'), 10)
     const familyTotal = Number.isFinite(familyRaw) && familyRaw > 0 ? familyRaw : 1
+    const ticketType = normalizeTicketType(get('ticketType'))
 
     if (!name && !nik && !regInput && !tokenInput && !division) continue
 
@@ -48,7 +55,7 @@ function parseRows(rows, mode, participants) {
 
     const registrationId = regInput || nextRegistrationId(working)
     const qrToken = tokenInput || nextQrToken(working, registrationId)
-    const data = { registrationId, name, nik, division, familyTotal, qrToken }
+    const data = { registrationId, name, nik, division, familyTotal, ticketType, qrToken }
 
     if (!message) {
       seenNik.add(nik.toLowerCase())
@@ -151,7 +158,7 @@ export default function ImportPanel({
 
       <div className="format-hints">
         <span><strong>Wajib:</strong> Nama Karyawan, NIK (bebas panjang digit)</span>
-        <span><strong>Opsional:</strong> Registration ID, Total Keluarga (default 1), QR Token, Department</span>
+        <span><strong>Opsional:</strong> Registration ID, Total Keluarga (default 1), Tipe Tiket (default Biru), QR Token, Department</span>
         <span>Registration ID &amp; QR Token dibuat otomatis jika dikosongkan.</span>
       </div>
 
@@ -234,6 +241,7 @@ export default function ImportPanel({
                   <th>Nama Karyawan</th>
                   <th>NIK</th>
                   <th>Total Keluarga</th>
+                  <th>Tipe Tiket</th>
                   <th>QR Token</th>
                   <th>Department</th>
                   <th>Hasil</th>
@@ -247,6 +255,7 @@ export default function ImportPanel({
                     <td className="strong">{item.data.name || '—'}</td>
                     <td className="tabular">{item.data.nik || '—'}</td>
                     <td className="tabular">{item.data.familyTotal ?? 1}</td>
+                    <td><TicketTypeBadge ticketType={item.data.ticketType} /></td>
                     <td className="mono">{item.data.qrToken || '—'}</td>
                     <td>{item.data.division || '—'}</td>
                     <td>

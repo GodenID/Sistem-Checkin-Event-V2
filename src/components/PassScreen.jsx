@@ -5,7 +5,9 @@ import { IconCheck, IconDownload, IconLogout, IconQr } from './Icons'
 import Logo from './Logo'
 import QrCanvas from './QrCanvas'
 import QrLightbox from './QrLightbox'
+import TicketTypeBadge from './TicketTypeBadge'
 import { downloadQrPng } from '../shared/qrExport'
+import { normalizeTicketType } from '../shared/eventData.js'
 
 function Initials({ name }) {
   const parts = (name ?? '').trim().split(/\s+/)
@@ -18,6 +20,7 @@ export default function PassScreen({ participant, attendanceEntry, onLogout }) {
   const checkedInAt = attendanceEntry?.time ?? null
   const isUsed = Boolean(checkedInAt)
   const gateText = attendanceEntry?.gate ? ` di Gate ${attendanceEntry.gate}` : ''
+  const ticketType = normalizeTicketType(participant.ticketType)
 
   function handleDownload() {
     downloadQrPng(qrRef.current, {
@@ -49,7 +52,11 @@ export default function PassScreen({ participant, attendanceEntry, onLogout }) {
           <p className="page-subtitle">Department : {participant.division || '-'}</p>
         </div>
 
-        <section className="pass-card" aria-label="Kartu check in peserta">
+        <section className={`pass-card pass-card--${ticketType}`} aria-label="Kartu check in peserta">
+          <div className="pass-ticket-band">
+            <TicketTypeBadge ticketType={ticketType} large />
+            <span className="pass-ticket-band-note">Tunjukkan ke petugas saat check in</span>
+          </div>
           <div className="pass-identity-line">
             <span className="avatar avatar--sm" aria-hidden="true">
               <Initials name={participant.name} />
