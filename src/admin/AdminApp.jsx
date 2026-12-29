@@ -32,6 +32,7 @@ import {
 import { playChime } from '../shared/sound'
 import { downloadTokenTemplate, downloadParticipantTemplate } from '../shared/spreadsheet'
 import AdminLogin from './AdminLogin'
+import BulkDeleteModal from './BulkDeleteModal'
 import DisplayPanel from './DisplayPanel'
 import ImportPanel from './ImportPanel'
 import OfficersPanel from './OfficersPanel'
@@ -172,6 +173,7 @@ export default function AdminApp() {
   const [activeTab, setActiveTab] = useState('participants')
   const [codeParticipant, setCodeParticipant] = useState(null)
   const [wipeOpen, setWipeOpen] = useState(false)
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false)
   const [toast, setToast] = useState(null)
   const [adminSession, setAdminSession] = useState(() =>
     isServerMode() ? loadAdminSession() : { username: 'Lokal', token: null },
@@ -405,6 +407,7 @@ export default function AdminApp() {
               onSaveParticipants={updateParticipants}
               onOpenCode={setCodeParticipant}
               onGoImport={() => setActiveTab('import')}
+              onBulkDelete={() => setBulkDeleteOpen(true)}
               onWipeData={() => setWipeOpen(true)}
               onRefresh={handleRefresh}
               notify={notify}
@@ -444,6 +447,23 @@ export default function AdminApp() {
           participant={codeParticipant}
           attendance={attendance}
           onClose={() => setCodeParticipant(null)}
+        />
+      )}
+
+      {bulkDeleteOpen && (
+        <BulkDeleteModal
+          participants={participants}
+          attendance={attendance}
+          onClose={() => setBulkDeleteOpen(false)}
+          onDone={(result) => {
+            setBulkDeleteOpen(false)
+            setParticipants(loadParticipants())
+            setAttendance(loadAttendance())
+            notify(
+              `${result.deleted} peserta dihapus${result.attendanceRemoved ? ` (${result.attendanceRemoved} check-in ikut terhapus)` : ''}.`,
+              'warning',
+            )
+          }}
         />
       )}
 

@@ -88,6 +88,7 @@ export default function ParticipantsPanel({
   onSaveParticipants,
   onOpenCode,
   onGoImport,
+  onBulkDelete,
   onWipeData,
   onRefresh,
 }) {
@@ -222,6 +223,9 @@ export default function ParticipantsPanel({
             aria-expanded={showForm}
           >
             {showForm ? 'Tutup Form' : 'Tambah Peserta'}
+          </button>
+          <button type="button" className="btn btn--outline btn--sm" onClick={onBulkDelete}>
+            Hapus Banyak
           </button>
           <button type="button" className="btn btn--outline btn--sm" onClick={onRefresh}>
             <IconRefresh size={16} />

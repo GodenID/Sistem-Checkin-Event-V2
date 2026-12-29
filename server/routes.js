@@ -184,6 +184,83 @@ export function createApiRouter({ broadcast }) {
     res.json({ ok: true, removed })
   })
 
+  router.post('/admin/bulk-delete', requireAdmin, async (req, res, next) => {
+    try {
+      const raw = Array.isArray(req.body?.identifiers)
+        ? req.body.identifiers
+        : String(req.body?.identifiers ?? '').split(/[\s,;]+/)
+      const targets = [...new Set(
+        raw.map((value) => String(value ?? '').trim().toLowerCase()).filter(Boolean),
+      )]
+
+      if (targets.length === 0) {
+        return res.status(400).json({ error: 'Masukkan minimal satu Registration ID atau NIK.' })
+      }
+      if (targets.length > 3000) {
+        return res.status(400).json({ error: 'Maksimal 3000 ID dalam satu kali hapus.' })
+      }
+
+      const password = String(req.body?.password ?? '')
+      const attempt = attemptKey('bulk-delete', req, req.admin.username)
+      const lock = checkLoginLock(attempt)
+      if (lock.locked) return lockResponse(res, lock.retryAfter)
+
+      if (!password || !verifyPassword(password, req.admin.passwordHash)) {
+        registerLoginFailure(attempt)
+        return res.status(403).json({ error: 'Password admin salah. Tidak ada data yang dihapus.' })
+      }
+
+      const found = await pool.query(
+        `SELECT registration_id FROM participants
+         WHERE lower(registration_id) = ANY($1::text[])
+            OR lower(nik) = ANY($1::text[])
+            OR lower(qr_token) = ANY($1::text[])`,
+        [targets],
+      )
+      const ids = found.rows.map((row) => row.registration_id)
+      const unmatched = [...new Set(
+        targets.filter((target) => !found.rows.some((row) =>
+          row.registration_id.toLowerCase() === target ||
+          row.nik.toLowerCase() === target ||
+          String(row.qr_token ?? '').toLowerCase() === target,
+        )),
+      )]
+
+      let attendanceRemoved = 0
+      if (ids.length > 0) {
+        const attendance = await pool.query(
+          'SELECT COUNT(*)::int AS count FROM attendance WHERE registration_id = ANY($1::text[])',
+          [ids],
+        )
+        attendanceRemoved = attendance.rows[0].count
+
+        const client = await pool.connect()
+        try {
+          await client.query('BEGIN')
+          await client.query('DELETE FROM participants WHERE registration_id = ANY($1::text[])', [ids])
+          await client.query('COMMIT')
+        } catch (error) {
+          await client.query('ROLLBACK')
+          throw error
+        } finally {
+          client.release()
+        }
+      }
+
+      clearLoginAttempts(attempt)
+      broadcast(['participants', 'attendance'])
+      res.json({
+        ok: true,
+        deleted: ids.length,
+        attendanceRemoved,
+        deletedIds: ids,
+        unmatched,
+      })
+    } catch (error) {
+      next(error)
+    }
+  })
+
   router.post('/admin/wipe', requireAdmin, async (req, res, next) => {
     try {
       const password = String(req.body?.password ?? '')
