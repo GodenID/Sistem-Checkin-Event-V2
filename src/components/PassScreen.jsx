@@ -87,7 +87,7 @@ export default function PassScreen({ participant, attendanceEntry, onLogout }) {
               <strong className="pass-field-value tabular">{participant.nik}</strong>
             </div>
             <div className="pass-field">
-              <span className="pass-field-label">Total Keluarga</span>
+              <span className="pass-field-label">Total Anggota Keluarga</span>
               <strong className="pass-field-value tabular">{participant.familyTotal ?? 1}</strong>
               <span className="pass-field-note">orang termasuk Anda</span>
             </div>
